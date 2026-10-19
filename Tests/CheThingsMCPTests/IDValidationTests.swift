@@ -66,6 +66,16 @@ final class IDValidationTests: XCTestCase {
         await assertRejected("setChecklistItems") { try await $0.setChecklistItems(todoId: id, items: ["a"]) }
     }
 
+    func testAuthTokenCannotAddURLParameters() async throws {
+        let probe = Probe()
+        let manager = makeManager(probe)
+        await manager.setAuthToken("tok&completed=true#x")
+        try await manager.addChecklistItems(todoId: Self.goodID, items: ["a"])
+        let items = URLComponents(url: try XCTUnwrap(probe.urls.first), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertFalse(items.contains { $0.name == "completed" }, "token text became a URL parameter")
+        XCTAssertEqual(items.first(where: { $0.name == "auth-token" })?.value, "tok&completed=true#x")
+    }
+
     func testChecklistItemsCannotAddURLParameters() async throws {
         // `.urlQueryAllowed` leaves `&` and `=` unencoded, so item text could append parameters.
         let probe = Probe()

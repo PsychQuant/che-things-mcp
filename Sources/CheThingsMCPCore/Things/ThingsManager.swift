@@ -1693,7 +1693,11 @@ public actor ThingsManager {
 
         // Add auth token if configured
         if let token = authToken, !token.isEmpty {
-            urlString += "&auth-token=\(token)"
+            // Encoded like every other query value: a token must not add URL parameters (issue 9).
+            guard let encodedToken = token.addingPercentEncoding(withAllowedCharacters: Self.urlQueryValueAllowed) else {
+                throw ThingsError.urlSchemeError("Failed to encode the auth token")
+            }
+            urlString += "&auth-token=\(encodedToken)"
         }
 
         guard let url = URL(string: urlString) else {
@@ -1716,7 +1720,11 @@ public actor ThingsManager {
 
         // Add auth token if configured
         if let token = authToken, !token.isEmpty {
-            urlString += "&auth-token=\(token)"
+            // Encoded like every other query value: a token must not add URL parameters (issue 9).
+            guard let encodedToken = token.addingPercentEncoding(withAllowedCharacters: Self.urlQueryValueAllowed) else {
+                throw ThingsError.urlSchemeError("Failed to encode the auth token")
+            }
+            urlString += "&auth-token=\(encodedToken)"
         }
 
         guard let url = URL(string: urlString) else {
