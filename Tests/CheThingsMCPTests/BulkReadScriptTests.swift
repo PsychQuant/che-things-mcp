@@ -31,6 +31,32 @@ final class BulkReadScriptTests: XCTestCase {
         }
     }
 
+    func testOpenToDosEvaluateTheQueryOnceAndFillContainersById() async throws {
+        let f = AppleScriptText.fieldSeparator, r = AppleScriptText.recordSeparator
+        func rec(_ fields: [String]) -> String { fields.joined(separator: f) + r }
+        let todos = rec(["T1", "buy milk", "", "open", "", "", "", "", "", ""])
+            + rec(["T2", "milk the cow", "note", "open", "farm", "", "", "", "", ""])
+            + rec(["T3", "unrelated", "", "open", "", "", "", "", "", ""])
+        let containers = rec(["project", "Groceries", "T1,T9"]) + rec(["area", "Farm", "T2"])
+        let recorder = Recorder()
+        let manager = ThingsManager(runScript: { script in
+            recorder.scripts.append(script)
+            if script == ThingsManager.openTodosScript { return todos }
+            if script == ThingsManager.todoContainersScript { return containers }
+            return ""
+        }, openURL: { _ in })
+
+        let found = try await manager.searchTodos(query: "milk")
+        XCTAssertEqual(found.map(\.id), ["T1", "T2"])
+        XCTAssertEqual(found.first?.projectName, "Groceries")
+        XCTAssertNil(found.first?.areaName)
+        XCTAssertEqual(found.last?.areaName, "Farm")
+        XCTAssertNil(found.last?.projectName)
+        // The open-to-do query is evaluated by one script; the other reads containers.
+        XCTAssertEqual(recorder.scripts, [ThingsManager.openTodosScript, ThingsManager.todoContainersScript])
+        XCTAssertEqual(ThingsManager.openTodosScript.components(separatedBy: "whose status is open").count - 1, 1)
+    }
+
     func testTheToDoBuilderReadsInBulkAndTestsForMissingDates() {
         let script = ThingsManager.todosScript(collection: "selected to dos")
         // Bulk reads of the whole collection, not one Apple Event per item per property.

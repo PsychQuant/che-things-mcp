@@ -479,79 +479,74 @@ public actor ThingsManager {
         }
     }
 
-    /// Get all open (non-completed, non-canceled) todos using batch property fetching
+    /// All open to-dos with their project and area names.
+    ///
+    /// `to dos whose status is open` costs 6–11 s per evaluation on a few hundred to-dos, and the old
+    /// script evaluated it about ten times (one count, eight bulk properties, one item list). It is
+    /// now evaluated once, through `properties`, which returns every field of every record in one
+    /// Apple Event. Bulk `name of project of (…)` cannot be used for the containers: it skips to-dos
+    /// without a project and so cannot be aligned by index. Project and area names come from a
+    /// second script that lists each container's to-do ids, and are filled in here (issue 6).
     private func getAllOpenTodos() async throws -> [Todo] {
-        // Use batch property fetching for performance (same optimization as getTodos)
-        let script = """
-        tell application "Things3"
-            set todoCount to count of (to dos whose status is open)
-            if todoCount = 0 then return ""
+        let todos = parseTodosFromOutput(try await executeAppleScript(Self.openTodosScript))
+        guard !todos.isEmpty else { return [] }
+        let containers = Self.parseContainers(try await executeAppleScript(Self.todoContainersScript))
+        return todos.map { todo in
+            Todo(id: todo.id, name: todo.name, notes: todo.notes, status: todo.status, tagNames: todo.tagNames,
+                 dueDate: todo.dueDate, scheduledDate: todo.scheduledDate, completionDate: todo.completionDate,
+                 projectName: containers.project[todo.id], areaName: containers.area[todo.id])
+        }
+    }
 
-            -- Batch fetch all properties for open todos
-            set allIds to id of (to dos whose status is open)
-            set allNames to name of (to dos whose status is open)
-            set allNotes to notes of (to dos whose status is open)
-            set allStatuses to status of (to dos whose status is open)
-            set allTags to tag names of (to dos whose status is open)
-            set allDueDates to due date of (to dos whose status is open)
-            set allScheduledDates to activation date of (to dos whose status is open)
-            set allCompletionDates to completion date of (to dos whose status is open)
+    /// Every open to-do, in the to-do record format, with empty project and area columns.
+    static let openTodosScript = """
+    tell application "Things3"
+        set ps to properties of (to dos whose status is open)
+        set output to ""
+        repeat with r in ps
+            set dueStr to ""
+            if due date of r is not missing value then set dueStr to (due date of r) as string
+            set schedStr to ""
+            if activation date of r is not missing value then set schedStr to (activation date of r) as string
+            set compStr to ""
+            if completion date of r is not missing value then set compStr to (completion date of r) as string
+            set output to output & (id of r) & \(AppleScriptText.fieldSeparatorExpression) & (name of r) & \(AppleScriptText.fieldSeparatorExpression) & (notes of r) & \(AppleScriptText.fieldSeparatorExpression) & (status of r) & \(AppleScriptText.fieldSeparatorExpression) & (tag names of r) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & "" & \(AppleScriptText.fieldSeparatorExpression) & "" & \(AppleScriptText.recordSeparatorExpression)
+        end repeat
+        return output
+    end tell
+    """
 
-            -- project/area need fallback due to potential errors
-            set allProjects to {}
-            set allAreas to {}
-            set todoItems to (to dos whose status is open)
-            repeat with t in todoItems
-                set projStr to ""
-                try
-                    set projStr to name of project of t
-                end try
-                set end of allProjects to projStr
+    /// Each project and area as `kind, name, comma-separated to-do ids`: four Apple Events in all.
+    static let todoContainersScript = """
+    tell application "Things3"
+        set projectNames to name of projects
+        set projectTodoIds to id of to dos of projects
+        set areaNames to name of areas
+        set areaTodoIds to id of to dos of areas
+        set AppleScript's text item delimiters to ","
+        set output to ""
+        repeat with j from 1 to count of projectNames
+            set output to output & "project" & \(AppleScriptText.fieldSeparatorExpression) & (item j of projectNames) & \(AppleScriptText.fieldSeparatorExpression) & ((item j of projectTodoIds) as text) & \(AppleScriptText.recordSeparatorExpression)
+        end repeat
+        repeat with j from 1 to count of areaNames
+            set output to output & "area" & \(AppleScriptText.fieldSeparatorExpression) & (item j of areaNames) & \(AppleScriptText.fieldSeparatorExpression) & ((item j of areaTodoIds) as text) & \(AppleScriptText.recordSeparatorExpression)
+        end repeat
+        return output
+    end tell
+    """
 
-                set areaStr to ""
-                try
-                    set areaStr to name of area of t
-                end try
-                set end of allAreas to areaStr
-            end repeat
-
-            -- Build output (only string concatenation, no Apple Events)
-            set output to ""
-            repeat with i from 1 to todoCount
-                set dueStr to ""
-                if item i of allDueDates is not missing value then
-                    set dueStr to (item i of allDueDates) as string
-                end if
-
-                set schedStr to ""
-                if item i of allScheduledDates is not missing value then
-                    set schedStr to (item i of allScheduledDates) as string
-                end if
-
-                set compStr to ""
-                if item i of allCompletionDates is not missing value then
-                    set compStr to (item i of allCompletionDates) as string
-                end if
-
-                set projStr to ""
-                if item i of allProjects is not missing value then
-                    set projStr to item i of allProjects as string
-                end if
-
-                set areaStr to ""
-                if item i of allAreas is not missing value then
-                    set areaStr to item i of allAreas as string
-                end if
-
-                set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-
-            return output
-        end tell
-        """
-
-        let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
+    /// Maps to-do id → project name and to-do id → area name from `todoContainersScript` output.
+    /// A record without exactly three fields is skipped, like the other parsers.
+    static func parseContainers(_ output: String) -> (project: [String: String], area: [String: String]) {
+        var project: [String: String] = [:], area: [String: String] = [:]
+        for record in output.components(separatedBy: AppleScriptText.recordSeparator) where !record.isEmpty {
+            let parts = record.components(separatedBy: AppleScriptText.fieldSeparator)
+            guard parts.count == 3, !parts[1].isEmpty else { continue }
+            for todoID in parts[2].split(separator: ",").map(String.init) {
+                if parts[0] == "project" { project[todoID] = parts[1] } else if parts[0] == "area" { area[todoID] = parts[1] }
+            }
+        }
+        return (project, area)
     }
 
     // MARK: - Create Operations
