@@ -294,28 +294,40 @@ public actor ThingsManager {
         // PERFORMANCE OPTIMIZATION: Use batch property fetching instead of repeat loop
         // This reduces execution time from ~30s to ~1s for 361 items (29x improvement)
         // See: docs/APPLESCRIPT_LOCALIZATION.md for details
-        let script = """
+        let script = Self.todosScript(collection: "to dos of \(listRef)")
+
+        let result = try await executeAppleScript(script)
+        return parseTodosFromOutput(result)
+    }
+
+    /// AppleScript that lists every to-do of `collection` (an object specifier such as
+    /// `to dos of list id "…"` or `selected to dos`). Each property is read for the whole
+    /// collection in one Apple Event; project and area names fall back to per-item reads when the
+    /// bulk read comes back short (it skips to-dos without a project or area). Empty dates are
+    /// tested for, not coerced: `missing value as string` is the text "missing value" (issue 6).
+    static func todosScript(collection: String) -> String {
+        """
         tell application "Things3"
-            set todoCount to count of to dos of \(listRef)
+            set todoCount to count of \(collection)
             if todoCount = 0 then return ""
 
             -- Batch fetch all properties (8 Apple Events instead of M×N)
-            set allIds to id of to dos of \(listRef)
-            set allNames to name of to dos of \(listRef)
-            set allNotes to notes of to dos of \(listRef)
-            set allStatuses to status of to dos of \(listRef)
-            set allTags to tag names of to dos of \(listRef)
-            set allDueDates to due date of to dos of \(listRef)
-            set allScheduledDates to activation date of to dos of \(listRef)
-            set allCompletionDates to completion date of to dos of \(listRef)
+            set allIds to id of \(collection)
+            set allNames to name of \(collection)
+            set allNotes to notes of \(collection)
+            set allStatuses to status of \(collection)
+            set allTags to tag names of \(collection)
+            set allDueDates to due date of \(collection)
+            set allScheduledDates to activation date of \(collection)
+            set allCompletionDates to completion date of \(collection)
 
             -- project/area need fallback due to potential errors
             set allProjects to {}
             set allAreas to {}
             try
-                set allProjects to name of project of to dos of \(listRef)
+                set allProjects to name of project of \(collection)
             on error
-                set todoItems to to dos of \(listRef)
+                set todoItems to \(collection)
                 repeat with t in todoItems
                     set projStr to ""
                     try
@@ -326,9 +338,9 @@ public actor ThingsManager {
             end try
 
             try
-                set allAreas to name of area of to dos of \(listRef)
+                set allAreas to name of area of \(collection)
             on error
-                set todoItems to to dos of \(listRef)
+                set todoItems to \(collection)
                 repeat with t in todoItems
                     set areaStr to ""
                     try
@@ -340,7 +352,7 @@ public actor ThingsManager {
 
             -- Ensure project/area lists have correct length
             if (count of allProjects) < todoCount then
-                set todoItems to to dos of \(listRef)
+                set todoItems to \(collection)
                 set allProjects to {}
                 repeat with t in todoItems
                     set projStr to ""
@@ -352,7 +364,7 @@ public actor ThingsManager {
             end if
 
             if (count of allAreas) < todoCount then
-                set todoItems to to dos of \(listRef)
+                set todoItems to \(collection)
                 set allAreas to {}
                 repeat with t in todoItems
                     set areaStr to ""
@@ -397,9 +409,6 @@ public actor ThingsManager {
             return output
         end tell
         """
-
-        let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
     }
 
     public func getInbox() async throws -> [Todo] {
@@ -1135,47 +1144,7 @@ public actor ThingsManager {
     }
 
     public func getSelectedTodos() async throws -> [Todo] {
-        let script = """
-        tell application "Things3"
-            set output to ""
-            set selectedItems to selected to dos
-            repeat with t in selectedItems
-                set todoId to id of t
-                set todoName to name of t
-                set todoNotes to notes of t
-                set todoStatus to status of t
-                set todoTags to tag names of t
-
-                set todoDueDate to ""
-                try
-                    set todoDueDate to due date of t as string
-                end try
-
-                set todoScheduledDate to ""
-                try
-                    set todoScheduledDate to activation date of t as string
-                end try
-
-                set todoCompletionDate to ""
-                try
-                    set todoCompletionDate to completion date of t as string
-                end try
-
-                set todoProject to ""
-                try
-                    set todoProject to name of project of t
-                end try
-
-                set todoArea to ""
-                try
-                    set todoArea to name of area of t
-                end try
-
-                set output to output & todoId & \(AppleScriptText.fieldSeparatorExpression) & todoName & \(AppleScriptText.fieldSeparatorExpression) & todoNotes & \(AppleScriptText.fieldSeparatorExpression) & todoStatus & \(AppleScriptText.fieldSeparatorExpression) & todoTags & \(AppleScriptText.fieldSeparatorExpression) & todoDueDate & \(AppleScriptText.fieldSeparatorExpression) & todoScheduledDate & \(AppleScriptText.fieldSeparatorExpression) & todoCompletionDate & \(AppleScriptText.fieldSeparatorExpression) & todoProject & \(AppleScriptText.fieldSeparatorExpression) & todoArea & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-            return output
-        end tell
-        """
+        let script = Self.todosScript(collection: "selected to dos")
 
         let result = try await executeAppleScript(script)
         return parseTodosFromOutput(result)
@@ -1193,47 +1162,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("Either projectId or projectName must be specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set output to ""
-            set todoItems to to dos of \(projectRef)
-            repeat with t in todoItems
-                set todoId to id of t
-                set todoName to name of t
-                set todoNotes to notes of t
-                set todoStatus to status of t
-                set todoTags to tag names of t
-
-                set todoDueDate to ""
-                try
-                    set todoDueDate to due date of t as string
-                end try
-
-                set todoScheduledDate to ""
-                try
-                    set todoScheduledDate to activation date of t as string
-                end try
-
-                set todoCompletionDate to ""
-                try
-                    set todoCompletionDate to completion date of t as string
-                end try
-
-                set todoProject to ""
-                try
-                    set todoProject to name of project of t
-                end try
-
-                set todoArea to ""
-                try
-                    set todoArea to name of area of t
-                end try
-
-                set output to output & todoId & \(AppleScriptText.fieldSeparatorExpression) & todoName & \(AppleScriptText.fieldSeparatorExpression) & todoNotes & \(AppleScriptText.fieldSeparatorExpression) & todoStatus & \(AppleScriptText.fieldSeparatorExpression) & todoTags & \(AppleScriptText.fieldSeparatorExpression) & todoDueDate & \(AppleScriptText.fieldSeparatorExpression) & todoScheduledDate & \(AppleScriptText.fieldSeparatorExpression) & todoCompletionDate & \(AppleScriptText.fieldSeparatorExpression) & todoProject & \(AppleScriptText.fieldSeparatorExpression) & todoArea & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-            return output
-        end tell
-        """
+        let script = Self.todosScript(collection: "to dos of \(projectRef)")
 
         let result = try await executeAppleScript(script)
         return parseTodosFromOutput(result)
@@ -1249,47 +1178,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("Either areaId or areaName must be specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set output to ""
-            set todoItems to to dos of \(areaRef)
-            repeat with t in todoItems
-                set todoId to id of t
-                set todoName to name of t
-                set todoNotes to notes of t
-                set todoStatus to status of t
-                set todoTags to tag names of t
-
-                set todoDueDate to ""
-                try
-                    set todoDueDate to due date of t as string
-                end try
-
-                set todoScheduledDate to ""
-                try
-                    set todoScheduledDate to activation date of t as string
-                end try
-
-                set todoCompletionDate to ""
-                try
-                    set todoCompletionDate to completion date of t as string
-                end try
-
-                set todoProject to ""
-                try
-                    set todoProject to name of project of t
-                end try
-
-                set todoArea to ""
-                try
-                    set todoArea to name of area of t
-                end try
-
-                set output to output & todoId & \(AppleScriptText.fieldSeparatorExpression) & todoName & \(AppleScriptText.fieldSeparatorExpression) & todoNotes & \(AppleScriptText.fieldSeparatorExpression) & todoStatus & \(AppleScriptText.fieldSeparatorExpression) & todoTags & \(AppleScriptText.fieldSeparatorExpression) & todoDueDate & \(AppleScriptText.fieldSeparatorExpression) & todoScheduledDate & \(AppleScriptText.fieldSeparatorExpression) & todoCompletionDate & \(AppleScriptText.fieldSeparatorExpression) & todoProject & \(AppleScriptText.fieldSeparatorExpression) & todoArea & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-            return output
-        end tell
-        """
+        let script = Self.todosScript(collection: "to dos of \(areaRef)")
 
         let result = try await executeAppleScript(script)
         return parseTodosFromOutput(result)

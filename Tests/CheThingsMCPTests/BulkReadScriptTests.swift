@@ -1,0 +1,43 @@
+import XCTest
+@testable import CheThingsMCPCore
+
+/// Issue 6: the to-do and project read tools share bulk script builders instead of reading each
+/// property of each item with its own Apple Event.
+final class BulkReadScriptTests: XCTestCase {
+
+    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+
+    private final class Recorder: @unchecked Sendable { var scripts: [String] = [] }
+
+    private func scripts(_ call: (ThingsManager) async throws -> Void) async -> [String] {
+        let recorder = Recorder()
+        let manager = ThingsManager(runScript: { recorder.scripts.append($0); return "" }, openURL: { _ in })
+        _ = try? await call(manager)
+        return recorder.scripts
+    }
+
+    func testToDoContainerToolsUseTheSharedBuilder() async {
+        let cases: [(String, String, (ThingsManager) async throws -> Void)] = [
+            ("today", #"to dos of list id "TMTodayListSource""#, { _ = try await $0.getToday() }),
+            ("project id", #"to dos of project id "\#(Self.id)""#, { _ = try await $0.getTodosInProject(projectId: Self.id) }),
+            ("project name", #"to dos of project "a \"b\"""#, { _ = try await $0.getTodosInProject(projectName: #"a "b""#) }),
+            ("area id", #"to dos of area id "\#(Self.id)""#, { _ = try await $0.getTodosInArea(areaId: Self.id) }),
+            ("area name", #"to dos of area "n""#, { _ = try await $0.getTodosInArea(areaName: "n") }),
+            ("selection", "selected to dos", { _ = try await $0.getSelectedTodos() }),
+        ]
+        for (name, collection, call) in cases {
+            let generated = await scripts(call)
+            XCTAssertEqual(generated, [ThingsManager.todosScript(collection: collection)], name)
+        }
+    }
+
+    func testTheToDoBuilderReadsInBulkAndTestsForMissingDates() {
+        let script = ThingsManager.todosScript(collection: "selected to dos")
+        // Bulk reads of the whole collection, not one Apple Event per item per property.
+        XCTAssertTrue(script.contains("set allIds to id of selected to dos"))
+        XCTAssertTrue(script.contains("set allDueDates to due date of selected to dos"))
+        // An empty date is tested for, not coerced (`missing value as string` is the text "missing value").
+        XCTAssertTrue(script.contains("if item i of allDueDates is not missing value"))
+        XCTAssertFalse(script.contains("due date of t as string"))
+    }
+}
