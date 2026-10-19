@@ -1446,7 +1446,7 @@ public actor ThingsManager {
         let todoStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
         return todoStrings.compactMap { todoString -> Todo? in
             let parts = todoString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count >= 10 else { return nil }
+            guard parts.count == 10 else { return nil }  // exact: a shifted record is dropped (issue 9)
 
             return Todo(
                 id: parts[0],
@@ -1469,7 +1469,7 @@ public actor ThingsManager {
         let projectStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
         return projectStrings.compactMap { projectString -> Project? in
             let parts = projectString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count >= 7 else { return nil }
+            guard parts.count == 7 else { return nil }  // exact: a shifted record is dropped (issue 9)
 
             return Project(
                 id: parts[0],
@@ -1489,7 +1489,7 @@ public actor ThingsManager {
         let areaStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
         return areaStrings.compactMap { areaString -> Area? in
             let parts = areaString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count >= 3 else { return nil }
+            guard parts.count == 3 else { return nil }  // exact: a shifted record is dropped (issue 9)
 
             return Area(
                 id: parts[0],
@@ -1505,12 +1505,12 @@ public actor ThingsManager {
         let tagStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
         return tagStrings.compactMap { tagString -> Tag? in
             let parts = tagString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count >= 2 else { return nil }
+            guard parts.count == 3 else { return nil }  // exact: id, name, parent (issue 9)
 
             return Tag(
                 id: parts[0],
                 name: parts[1],
-                parentTagName: parts.count >= 3 && !parts[2].isEmpty ? parts[2] : nil
+                parentTagName: parts[2].isEmpty ? nil : parts[2]
             )
         }
     }

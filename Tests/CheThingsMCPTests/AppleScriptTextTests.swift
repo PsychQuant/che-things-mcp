@@ -39,6 +39,15 @@ final class AppleScriptTextTests: XCTestCase {
         }
     }
 
+    func testLiteralNeverCarriesTheOutputSeparators() {
+        // Text this server writes must not be able to split a field or record when it is read back.
+        let value = "a\u{1F}b\u{1E}c"
+        let literal = AppleScriptText.literal(value)
+        XCTAssertFalse(literal.contains(AppleScriptText.fieldSeparator))
+        XCTAssertFalse(literal.contains(AppleScriptText.recordSeparator))
+        XCTAssertEqual(literal, #""a b c""#)
+    }
+
     func testSeparatorsAreControlCharactersThatScriptsAndParsersAgreeOn() {
         XCTAssertEqual(AppleScriptText.fieldSeparator, "\u{1F}")
         XCTAssertEqual(AppleScriptText.recordSeparator, "\u{1E}")

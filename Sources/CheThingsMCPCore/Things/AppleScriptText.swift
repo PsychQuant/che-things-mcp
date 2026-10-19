@@ -7,9 +7,12 @@ enum AppleScriptText {
 
     /// Escapes `value` for use inside an AppleScript string literal. Only `"` can end a
     /// literal and `\` is the escape character, so these two are the whole set; a line break
-    /// inside a literal is legal AppleScript.
+    /// inside a literal is legal AppleScript. The output separators are replaced with a space, so
+    /// text written by this server can never split a field or record when it is read back.
     static func escape(_ value: String) -> String {
         value
+            .replacingOccurrences(of: fieldSeparator, with: " ")
+            .replacingOccurrences(of: recordSeparator, with: " ")
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
     }
@@ -36,8 +39,10 @@ enum AppleScriptText {
         return id
     }
 
-    /// Separates fields of one record in script output. A control character, so no name,
-    /// note or tag can contain it (`|||` could; issue 9).
+    /// Separates fields of one record in script output (issue 9; `|||` occurred in ordinary text).
+    /// Text this server writes cannot contain it (`escape` replaces it), but text that reaches
+    /// Things another way (sync, import, the Things UI) still could. The parsers therefore require
+    /// the exact field count and drop a record that does not have it, rather than read it shifted.
     static let fieldSeparator = "\u{1F}"
     /// Separates records in script output.
     static let recordSeparator = "\u{1E}"

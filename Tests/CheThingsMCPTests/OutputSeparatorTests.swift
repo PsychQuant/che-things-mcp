@@ -50,6 +50,24 @@ final class OutputSeparatorTests: XCTestCase {
         XCTAssertEqual(tags.first?.parentTagName, "Parent|||P")
     }
 
+    func testARecordWithTheWrongFieldCountIsDroppedNotShifted() async throws {
+        // Text written outside this server (sync, import) could still contain a separator. A record
+        // that then has extra fields must be dropped, not read with shifted fields, and the records
+        // around it must survive.
+        let shifted = Self.record(["ID1", "name", "extra", "", "open", "", "", "", "", "", ""])  // 11 fields
+        let good = Self.record(["ID2", "kept", "", "open", "", "", "", "", "", ""])
+        let todos = try await manager(returning: shifted + good).getSelectedTodos()
+        XCTAssertEqual(todos.map(\.id), ["ID2"])
+
+        let projects = try await manager(returning: Self.record(["P1", "n", "", "open", "", "A", "3", "x"])
+                                          + Self.record(["P2", "m", "", "open", "", "", "1"])).getProjects()
+        XCTAssertEqual(projects.map(\.id), ["P2"])
+        let areas = try await manager(returning: Self.record(["A1", "n", "", "x"]) + Self.record(["A2", "m", ""])).getAreas()
+        XCTAssertEqual(areas.map(\.id), ["A2"])
+        let tags = try await manager(returning: Self.record(["T1", "n", "", "x"]) + Self.record(["T2", "m", ""])).getTags()
+        XCTAssertEqual(tags.map(\.id), ["T2"])
+    }
+
     func testScriptsEmitTheSharedSeparatorsNotTheOldOnes() {
         for script in [ThingsManager.tagsScript, ThingsManager.areasScript] {
             XCTAssertTrue(script.contains(AppleScriptText.fieldSeparatorExpression))

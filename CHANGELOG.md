@@ -8,10 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
-- **Tool arguments can no longer change the AppleScript a tool runs** (#9). Ids were inserted into scripts without escaping, and so were tags, date strings that do not parse, and list names that are not built-in lists; a `"` in any of them ended the string literal. Every tool that takes an id now refuses one outside `[A-Za-z0-9-]` (1–64 characters, the shape of a Things id) before building a script, and the other values are escaped. The URL-scheme checklist tools validate the id and encode the item text with a set that also encodes `& = + ? #`, so checklist text cannot add URL parameters.
+- **Tool arguments no longer reach AppleScript source unescaped** (#9). Ids were inserted into scripts without escaping, and so were tags, date strings that do not parse, and list names that are not built-in lists; a `"` in any of them ended the string literal. Every tool that takes an id now refuses one outside `[A-Za-z0-9-]` (1–64 characters, the shape of a Things id) before building a script, and the other values are escaped. The URL-scheme checklist tools validate the id and encode the item text with a set that also encodes `& = + ? #`, so checklist text cannot add URL parameters.
 
 ### Fixed
-- Names, notes or tags containing `|||` or `###` no longer shift fields when results are parsed: script output is now separated with control characters (#9).
+- Names, notes or tags containing `|||` or `###` no longer shift fields when results are parsed (#9). Script output is now separated with control characters (U+001F / U+001E); text written by this server cannot contain them, and a record that still has the wrong number of fields (text that reached Things another way) is dropped instead of being read with shifted fields.
 
 ### Tests
 - Tools take an injectable script runner and URL opener, so id validation and escaping are tested without Things. `ScriptCompileTests` (`CHE_THINGS_COMPILE=1`) compiles every generated script with `osacompile`, which needs no Automation permission.
