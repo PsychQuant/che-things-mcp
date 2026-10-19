@@ -9,26 +9,80 @@ final class BulkReadScriptTests: XCTestCase {
 
     private final class Recorder: @unchecked Sendable { var scripts: [String] = [] }
 
-    private func scripts(_ call: (ThingsManager) async throws -> Void) async -> [String] {
+    private static let oneToDo = ["T1", "n", "", "open", "", "", "", "", "", ""]
+        .joined(separator: AppleScriptText.fieldSeparator) + AppleScriptText.recordSeparator
+
+    private func scripts(_ call: (ThingsManager) async throws -> Void, reply: String = "") async -> [String] {
         let recorder = Recorder()
-        let manager = ThingsManager(runScript: { recorder.scripts.append($0); return "" }, openURL: { _ in })
+        let manager = ThingsManager(runScript: { recorder.scripts.append($0); return reply == "" || $0 == ThingsManager.todoContainersScript ? "" : reply }, openURL: { _ in })
         _ = try? await call(manager)
         return recorder.scripts
     }
 
     func testToDoContainerToolsUseTheSharedBuilder() async {
-        let cases: [(String, String, (ThingsManager) async throws -> Void)] = [
-            ("today", #"to dos of list id "TMTodayListSource""#, { _ = try await $0.getToday() }),
+        // Lists and the selection may contain completed to-dos, which `to dos of projects` and
+        // `to dos of areas` do not list, so they keep reading project and area names themselves.
+        let today = await scripts { _ = try await $0.getToday() }
+        XCTAssertEqual(today, [ThingsManager.todosScript(collection: #"to dos of list id "TMTodayListSource""#)])
+        let selection = await scripts { _ = try await $0.getSelectedTodos() }
+        XCTAssertEqual(selection, [ThingsManager.selectedTodosScript])
+        // A project or area lists only open to-dos, so names come from the container lists by id.
+        let byContainer: [(String, String, (ThingsManager) async throws -> Void)] = [
             ("project id", #"to dos of project id "\#(Self.id)""#, { _ = try await $0.getTodosInProject(projectId: Self.id) }),
             ("project name", #"to dos of project "a \"b\"""#, { _ = try await $0.getTodosInProject(projectName: #"a "b""#) }),
             ("area id", #"to dos of area id "\#(Self.id)""#, { _ = try await $0.getTodosInArea(areaId: Self.id) }),
             ("area name", #"to dos of area "n""#, { _ = try await $0.getTodosInArea(areaName: "n") }),
-            ("selection", "selected to dos", { _ = try await $0.getSelectedTodos() }),
         ]
-        for (name, collection, call) in cases {
-            let generated = await scripts(call)
-            XCTAssertEqual(generated, [ThingsManager.todosScript(collection: collection)], name)
+        for (name, collection, call) in byContainer {
+            let generated = await scripts(call, reply: Self.oneToDo)
+            XCTAssertEqual(generated, [ThingsManager.todosScript(collection: collection, readContainers: false),
+                                       ThingsManager.todoContainersScript], name)
         }
+    }
+
+    func testToDosOfAProjectGetContainerNamesById() async throws {
+        let f = AppleScriptText.fieldSeparator, r = AppleScriptText.recordSeparator
+        let containers = ["project", "Groceries", "T1"].joined(separator: f) + r
+        let manager = ThingsManager(runScript: { script in
+            script == ThingsManager.todoContainersScript ? containers : Self.oneToDo
+        }, openURL: { _ in })
+        let todos = try await manager.getTodosInProject(projectId: Self.id)
+        XCTAssertEqual(todos.map(\.id), ["T1"])
+        XCTAssertEqual(todos.first?.projectName, "Groceries")
+        XCTAssertNil(todos.first?.areaName)
+    }
+
+    func testTheSelectionIsReadOnceAndItsEmptyDatesAreEmpty() {
+        // `selected to dos` changes with the user's clicks; reading it once per bulk property could
+        // pair one to-do's id with another's name. A bulk read on the snapshot list fails (-1728),
+        // so the snapshot is read item by item (verify finding on issue 6).
+        let script = ThingsManager.selectedTodosScript
+        XCTAssertEqual(script.components(separatedBy: "selected to dos").count - 1, 1)
+        XCTAssertTrue(script.contains("set selectedItems to selected to dos"))
+        XCTAssertFalse(script.contains("due date of t as string"), "missing value as string is the text \"missing value\"")
+        XCTAssertTrue(script.contains("if dueValue is not missing value"))
+    }
+
+    func testTheContainerScriptRestoresTextItemDelimiters() {
+        let script = ThingsManager.todoContainersScript
+        XCTAssertTrue(script.contains("set savedDelimiters to AppleScript's text item delimiters"))
+        XCTAssertTrue(script.contains("set AppleScript's text item delimiters to savedDelimiters"))
+    }
+
+    func testTheProjectScriptFailsLoudlyWhenAreasDoNotListTheirProjects() {
+        // Project areas come from `id of to dos of areas` listing projects. If Things stopped doing
+        // that, every project would silently lose its area; the script compares with the number of
+        // projects that have an area and raises an error instead (verify finding on issue 6).
+        let script = ThingsManager.projectsScript(areaRef: nil)
+        XCTAssertTrue(script.contains("set projectsWithArea to count of (area of projects)"))
+        XCTAssertTrue(script.contains("if projectsMatched is not projectsWithArea then error"))
+    }
+
+    func testWithoutContainersTheBuilderReadsNoProjectOrAreaNames() {
+        let script = ThingsManager.todosScript(collection: "to dos of area id \"x\"", readContainers: false)
+        XCTAssertFalse(script.contains("name of project of"))
+        XCTAssertFalse(script.contains("name of area of"))
+        XCTAssertTrue(ThingsManager.todosScript(collection: "selected to dos").contains("name of project of"))
     }
 
     func testOpenToDosEvaluateTheQueryOnceAndFillContainersById() async throws {

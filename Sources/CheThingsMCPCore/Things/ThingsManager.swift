@@ -305,8 +305,20 @@ public actor ThingsManager {
     /// collection in one Apple Event; project and area names fall back to per-item reads when the
     /// bulk read comes back short (it skips to-dos without a project or area). Empty dates are
     /// tested for, not coerced: `missing value as string` is the text "missing value" (issue 6).
-    static func todosScript(collection: String) -> String {
+    /// With `readContainers: false` the project and area columns are left empty for the caller to
+    /// fill with `withContainerNames(_:)`.
+    static func todosScript(collection: String, readContainers: Bool = true) -> String {
+        let containerReads = readContainers ? Self.containerNameReads(collection: collection) : """
+            -- Project and area names are filled in by the caller from the container lists
+            set allProjects to {}
+            set allAreas to {}
+            repeat todoCount times
+                set end of allProjects to ""
+                set end of allAreas to ""
+            end repeat
+
         """
+        return """
         tell application "Things3"
             set todoCount to count of \(collection)
             if todoCount = 0 then return ""
@@ -321,6 +333,48 @@ public actor ThingsManager {
             set allScheduledDates to activation date of \(collection)
             set allCompletionDates to completion date of \(collection)
 
+        \(containerReads)            -- Build output (only string concatenation, no Apple Events)
+            set output to ""
+            repeat with i from 1 to todoCount
+                set dueStr to ""
+                if item i of allDueDates is not missing value then
+                    set dueStr to (item i of allDueDates) as string
+                end if
+
+                set schedStr to ""
+                if item i of allScheduledDates is not missing value then
+                    set schedStr to (item i of allScheduledDates) as string
+                end if
+
+                set compStr to ""
+                if item i of allCompletionDates is not missing value then
+                    set compStr to (item i of allCompletionDates) as string
+                end if
+
+                set projStr to ""
+                if item i of allProjects is not missing value then
+                    set projStr to item i of allProjects as string
+                end if
+
+                set areaStr to ""
+                if item i of allAreas is not missing value then
+                    set areaStr to item i of allAreas as string
+                end if
+
+                set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
+            end repeat
+
+            return output
+        end tell
+        """
+    }
+
+    /// Bulk reads of project and area names for `todosScript`, with a per-item fallback when a bulk
+    /// read comes back short (it skips to-dos without a project or area). Used for lists and the
+    /// selection, which may hold completed to-dos: `to dos of projects` and `to dos of areas` list
+    /// open to-dos only, so their names cannot come from the container lists (issue 6).
+    private static func containerNameReads(collection: String) -> String {
+        """
             -- project/area need fallback due to potential errors
             set allProjects to {}
             set allAreas to {}
@@ -375,39 +429,6 @@ public actor ThingsManager {
                 end repeat
             end if
 
-            -- Build output (only string concatenation, no Apple Events)
-            set output to ""
-            repeat with i from 1 to todoCount
-                set dueStr to ""
-                if item i of allDueDates is not missing value then
-                    set dueStr to (item i of allDueDates) as string
-                end if
-
-                set schedStr to ""
-                if item i of allScheduledDates is not missing value then
-                    set schedStr to (item i of allScheduledDates) as string
-                end if
-
-                set compStr to ""
-                if item i of allCompletionDates is not missing value then
-                    set compStr to (item i of allCompletionDates) as string
-                end if
-
-                set projStr to ""
-                if item i of allProjects is not missing value then
-                    set projStr to item i of allProjects as string
-                end if
-
-                set areaStr to ""
-                if item i of allAreas is not missing value then
-                    set areaStr to item i of allAreas as string
-                end if
-
-                set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-
-            return output
-        end tell
         """
     }
 
@@ -446,7 +467,10 @@ public actor ThingsManager {
     /// project comes from `id of to dos of areas`, which lists the projects in each area:
     /// `area of projects` skips projects without an area and so cannot be aligned by index, and
     /// `projects of <area>` fails with -1728 on current Things (issue 14). A filtered call resolves
-    /// the area's id first, so a missing area is an error, as before (issue 6).
+    /// the area's id first, so a missing area is an error, as before (issue 6). The number of
+    /// projects matched to an area is checked against `count of (area of projects)`, so a Things
+    /// version that stops listing projects under their area fails here instead of returning
+    /// projects without areas.
     static func projectsScript(areaRef: String?) -> String {
         let target = areaRef.map { "set targetAreaId to id of \($0)\n" } ?? ""
         let keep = areaRef == nil ? "true" : "projAreaId is targetAreaId"
@@ -463,6 +487,11 @@ public actor ThingsManager {
             set areaIds to id of areas
             set areaNames to name of areas
             set areaTodoIds to id of to dos of areas
+            set projectsWithArea to 0
+            try
+                set projectsWithArea to count of (area of projects)
+            end try
+            set projectsMatched to 0
             set output to ""
             repeat with i from 1 to projectCount
                 set projId to item i of allIds
@@ -472,6 +501,7 @@ public actor ThingsManager {
                     if projId is in (item j of areaTodoIds) then
                         set projArea to item j of areaNames
                         set projAreaId to item j of areaIds
+                        set projectsMatched to projectsMatched + 1
                         exit repeat
                     end if
                 end repeat
@@ -479,6 +509,7 @@ public actor ThingsManager {
                     set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & (count of (item i of allTodoIds)) & \(AppleScriptText.recordSeparatorExpression)
                 end if
             end repeat
+            if projectsMatched is not projectsWithArea then error "Things listed " & projectsMatched & " of " & projectsWithArea & " projects that have an area under that area; project areas would be incomplete" number 1001
             return output
         end tell
         """
@@ -507,7 +538,13 @@ public actor ThingsManager {
     /// without a project and so cannot be aligned by index. Project and area names come from a
     /// second script that lists each container's to-do ids, and are filled in here (issue 6).
     private func getAllOpenTodos() async throws -> [Todo] {
-        let todos = parseTodosFromOutput(try await executeAppleScript(Self.openTodosScript))
+        try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(Self.openTodosScript)))
+    }
+
+    /// Fills project and area names by to-do id from `todoContainersScript`. Only for open to-dos:
+    /// `to dos of projects` and `to dos of areas` do not list completed ones (measured: none of 134
+    /// logbook to-dos with a project appear), so a completed to-do would lose its names here.
+    private func withContainerNames(_ todos: [Todo]) async throws -> [Todo] {
         guard !todos.isEmpty else { return [] }
         let containers = Self.parseContainers(try await executeAppleScript(Self.todoContainersScript))
         return todos.map { todo in
@@ -542,6 +579,7 @@ public actor ThingsManager {
         set projectTodoIds to id of to dos of projects
         set areaNames to name of areas
         set areaTodoIds to id of to dos of areas
+        set savedDelimiters to AppleScript's text item delimiters
         set AppleScript's text item delimiters to ","
         set output to ""
         repeat with j from 1 to count of projectNames
@@ -550,6 +588,7 @@ public actor ThingsManager {
         repeat with j from 1 to count of areaNames
             set output to output & "area" & \(AppleScriptText.fieldSeparatorExpression) & (item j of areaNames) & \(AppleScriptText.fieldSeparatorExpression) & ((item j of areaTodoIds) as text) & \(AppleScriptText.recordSeparatorExpression)
         end repeat
+        set AppleScript's text item delimiters to savedDelimiters
         return output
     end tell
     """
@@ -1158,11 +1197,44 @@ public actor ThingsManager {
     }
 
     public func getSelectedTodos() async throws -> [Todo] {
-        let script = Self.todosScript(collection: "selected to dos")
+        let script = Self.selectedTodosScript
 
         let result = try await executeAppleScript(script)
         return parseTodosFromOutput(result)
     }
+
+    /// The selection, read once and then item by item. `selected to dos` changes with the user's
+    /// clicks, so the bulk reads `todosScript` uses would each see a possibly different selection
+    /// and could pair one to-do's id with another's name; a bulk read on the snapshot list fails
+    /// (-1728), so its items are read one at a time. Empty dates are tested for, not coerced
+    /// (issue 6).
+    static let selectedTodosScript = """
+    tell application "Things3"
+        set output to ""
+        set selectedItems to selected to dos
+        repeat with t in selectedItems
+            set dueValue to due date of t
+            set dueStr to ""
+            if dueValue is not missing value then set dueStr to dueValue as string
+            set scheduledValue to activation date of t
+            set schedStr to ""
+            if scheduledValue is not missing value then set schedStr to scheduledValue as string
+            set completionValue to completion date of t
+            set compStr to ""
+            if completionValue is not missing value then set compStr to completionValue as string
+            set projStr to ""
+            try
+                set projStr to name of project of t
+            end try
+            set areaStr to ""
+            try
+                set areaStr to name of area of t
+            end try
+            set output to output & (id of t) & \(AppleScriptText.fieldSeparatorExpression) & (name of t) & \(AppleScriptText.fieldSeparatorExpression) & (notes of t) & \(AppleScriptText.fieldSeparatorExpression) & (status of t) & \(AppleScriptText.fieldSeparatorExpression) & (tag names of t) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
+        end repeat
+        return output
+    end tell
+    """
 
     // MARK: - Advanced Queries
 
@@ -1176,10 +1248,9 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("Either projectId or projectName must be specified")
         }
 
-        let script = Self.todosScript(collection: "to dos of \(projectRef)")
-
-        let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
+        // A project or area lists open to-dos only, so names come from the container lists (issue 6).
+        let script = Self.todosScript(collection: "to dos of \(projectRef)", readContainers: false)
+        return try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(script)))
     }
 
     public func getTodosInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Todo] {
@@ -1192,10 +1263,9 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("Either areaId or areaName must be specified")
         }
 
-        let script = Self.todosScript(collection: "to dos of \(areaRef)")
-
-        let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
+        // A project or area lists open to-dos only, so names come from the container lists (issue 6).
+        let script = Self.todosScript(collection: "to dos of \(areaRef)", readContainers: false)
+        return try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(script)))
     }
 
     public func getProjectsInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Project] {
