@@ -12,9 +12,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Names, notes or tags containing `|||` or `###` no longer shift fields when results are parsed (#9). Script output is now separated with control characters (U+001F / U+001E); text written by this server cannot contain them, and a record that still has the wrong number of fields (text that reached Things another way) is dropped instead of being read with shifted fields.
+- **Empty dates from `get_todos_in_project`, `get_todos_in_area` and `get_selected_todos` are now empty** (#6). These three returned the text `missing value` for a to-do with no due, scheduled or completion date (all 280 completion dates in one project); the list tools already returned an empty value, and now all of them do.
+- **`get_projects_in_area` now works** (#6, #14). It used `projects of <area>`, which current Things rejects for every area (`-1728`). It now lists all projects in one read and keeps the ones in that area; a missing area is still an error.
+
+### Performance
+- **Six read tools read in bulk instead of one Apple Event per property per item** (#6). Measured over MCP on 441 open to-dos and 33 projects:
+
+  | Tool | 1.7.1 | Now |
+  |---|---|---|
+  | `search_todos` | 63–112 s | 5.5–8 s |
+  | `get_todos_in_project` (280 to-dos) | 24.8 s | 0.4 s |
+  | `get_projects` | 2.4 s | 0.2 s |
+  | `get_todos_in_area` | 2.0 s | 0.1 s |
+  | `get_projects_in_area` | error | 0.2 s |
+
+  `get_selected_todos` uses the same bulk script as the list tools.
+
+  For `search_todos` the cost was the `to dos whose status is open` query, which costs 6–11 s per evaluation and was evaluated about ten times; it is now evaluated once. Results are the same as before, except that a to-do with several tags may list them in a different order.
 
 ### Tests
 - Tools take an injectable script runner and URL opener, so id validation and escaping are tested without Things. `ScriptCompileTests` (`CHE_THINGS_COMPILE=1`) compiles every generated script with `osacompile`, which needs no Automation permission.
+- `LiveThingsQueryTests` (`CHE_THINGS_LIVE=1`) compares the new project and to-do scripts with the per-item scripts they replace, on real data (#6).
 
 ## [1.7.1] - 2026-10-19
 
