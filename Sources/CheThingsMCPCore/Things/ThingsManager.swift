@@ -438,31 +438,50 @@ public actor ThingsManager {
     // MARK: - Projects
 
     public func getProjects() async throws -> [Project] {
-        let script = """
+        parseProjectsFromOutput(try await executeAppleScript(Self.projectsScript(areaRef: nil)))
+    }
+
+    /// AppleScript that lists every project, or only those in `areaRef` (an object specifier such as
+    /// `area id "…"`). Each property is read for all projects in one Apple Event. The area of each
+    /// project comes from `id of to dos of areas`, which lists the projects in each area:
+    /// `area of projects` skips projects without an area and so cannot be aligned by index, and
+    /// `projects of <area>` fails with -1728 on current Things (issue 14). A filtered call resolves
+    /// the area's id first, so a missing area is an error, as before (issue 6).
+    static func projectsScript(areaRef: String?) -> String {
+        let target = areaRef.map { "set targetAreaId to id of \($0)\n" } ?? ""
+        let keep = areaRef == nil ? "true" : "projAreaId is targetAreaId"
+        return """
         tell application "Things3"
+            \(target)set allIds to id of projects
+            set projectCount to count of allIds
+            if projectCount = 0 then return ""
+            set allNames to name of projects
+            set allNotes to notes of projects
+            set allStatuses to status of projects
+            set allTags to tag names of projects
+            set allTodoIds to id of to dos of projects
+            set areaIds to id of areas
+            set areaNames to name of areas
+            set areaTodoIds to id of to dos of areas
             set output to ""
-            repeat with p in projects
-                set projId to id of p
-                set projName to name of p
-                set projNotes to notes of p
-                set projStatus to status of p
-                set projTags to tag names of p
-
+            repeat with i from 1 to projectCount
+                set projId to item i of allIds
                 set projArea to ""
-                try
-                    set projArea to name of area of p
-                end try
-
-                set projTodoCount to count of to dos of p
-
-                set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & projName & \(AppleScriptText.fieldSeparatorExpression) & projNotes & \(AppleScriptText.fieldSeparatorExpression) & projStatus & \(AppleScriptText.fieldSeparatorExpression) & projTags & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & projTodoCount & \(AppleScriptText.recordSeparatorExpression)
+                set projAreaId to ""
+                repeat with j from 1 to count of areaTodoIds
+                    if projId is in (item j of areaTodoIds) then
+                        set projArea to item j of areaNames
+                        set projAreaId to item j of areaIds
+                        exit repeat
+                    end if
+                end repeat
+                if \(keep) then
+                    set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & (count of (item i of allTodoIds)) & \(AppleScriptText.recordSeparatorExpression)
+                end if
             end repeat
             return output
         end tell
         """
-
-        let result = try await executeAppleScript(script)
-        return parseProjectsFromOutput(result)
     }
 
     // MARK: - Search
@@ -1189,28 +1208,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("Either areaId or areaName must be specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set output to ""
-            repeat with p in projects of \(areaRef)
-                set projId to id of p
-                set projName to name of p
-                set projNotes to notes of p
-                set projStatus to status of p
-                set projTags to tag names of p
-
-                set projArea to ""
-                try
-                    set projArea to name of area of p
-                end try
-
-                set projTodoCount to count of to dos of p
-
-                set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & projName & \(AppleScriptText.fieldSeparatorExpression) & projNotes & \(AppleScriptText.fieldSeparatorExpression) & projStatus & \(AppleScriptText.fieldSeparatorExpression) & projTags & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & projTodoCount & \(AppleScriptText.recordSeparatorExpression)
-            end repeat
-            return output
-        end tell
-        """
+        let script = Self.projectsScript(areaRef: areaRef)
 
         let result = try await executeAppleScript(script)
         return parseProjectsFromOutput(result)

@@ -57,6 +57,31 @@ final class BulkReadScriptTests: XCTestCase {
         XCTAssertEqual(ThingsManager.openTodosScript.components(separatedBy: "whose status is open").count - 1, 1)
     }
 
+    func testProjectToolsUseTheSharedProjectBuilder() async {
+        let cases: [(String, String?, (ThingsManager) async throws -> Void)] = [
+            ("all projects", nil, { _ = try await $0.getProjects() }),
+            ("area id", #"area id "\#(Self.id)""#, { _ = try await $0.getProjectsInArea(areaId: Self.id) }),
+            ("area name", #"area "a \"b\"""#, { _ = try await $0.getProjectsInArea(areaName: #"a "b""#) }),
+        ]
+        for (name, areaRef, call) in cases {
+            let generated = await scripts(call)
+            XCTAssertEqual(generated, [ThingsManager.projectsScript(areaRef: areaRef)], name)
+        }
+    }
+
+    func testTheProjectBuilderAvoidsTheFailingProjectsOfAreaForm() {
+        // `projects of <area>` fails with -1728 on current Things (issue 14); areas are matched by id
+        // through `to dos of areas`, which lists the projects in each area.
+        for areaRef in [nil, #"area id "\#(Self.id)""#] {
+            let script = ThingsManager.projectsScript(areaRef: areaRef)
+            XCTAssertFalse(script.contains("projects of area"), "\(areaRef ?? "nil")")
+            XCTAssertTrue(script.contains("set areaTodoIds to id of to dos of areas"))
+            XCTAssertFalse(script.contains("repeat with p in projects"), "per-item project loop")
+        }
+        XCTAssertTrue(ThingsManager.projectsScript(areaRef: #"area id "\#(Self.id)""#)
+            .contains(#"set targetAreaId to id of area id "\#(Self.id)""#))
+    }
+
     func testTheToDoBuilderReadsInBulkAndTestsForMissingDates() {
         let script = ThingsManager.todosScript(collection: "selected to dos")
         // Bulk reads of the whole collection, not one Apple Event per item per property.
