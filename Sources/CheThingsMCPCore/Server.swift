@@ -685,7 +685,7 @@ public class CheThingsMCPServer {
             ),
             Tool(
                 name: "get_todos_in_area",
-                description: "Get all to-dos directly in a specific area (not in projects).",
+                description: "Get all to-dos directly in a specific area. The projects of the area and the to-dos in them are not included: use get_projects_in_area and get_todos_in_project for those.",
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([

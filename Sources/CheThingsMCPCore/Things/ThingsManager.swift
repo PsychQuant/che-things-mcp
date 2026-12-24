@@ -623,6 +623,18 @@ public actor ThingsManager {
     end tell
     """
 
+    /// The id of every project, read in one Apple Event.
+    static let projectIdsScript = """
+    tell application "Things3"
+        set allIds to id of projects
+        set output to {}
+        repeat with i from 1 to count of allIds
+            set end of output to {(item i of allIds) as text}
+        end repeat
+        return output
+    end tell
+    """
+
     /// Each project and area as `kind, name, comma-separated to-do ids`: four Apple Events in all.
     static let todoContainersScript = """
     tell application "Things3"
@@ -1320,7 +1332,11 @@ public actor ThingsManager {
 
         // A project or area lists open to-dos only, so names come from the container lists (issue 6).
         let script = Self.todosScript(collection: "to dos of \(areaRef)", readContainers: false)
-        return try await withContainerNames(try parseTodosFromOutput(await executeAppleScript(script)))
+        let items = try parseTodosFromOutput(await executeAppleScript(script))
+        guard !items.isEmpty else { return [] }
+        // Things 3 counts a project as a to-do of its area (issue 16).
+        let projectIds = Set(try Self.records(in: await executeAppleScript(Self.projectIdsScript), fieldCount: 1).joined())
+        return try await withContainerNames(items.filter { !projectIds.contains($0.id) })
     }
 
     public func getProjectsInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Project] {

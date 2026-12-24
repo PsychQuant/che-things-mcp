@@ -256,7 +256,7 @@ You can also set the token at runtime using the `set_auth_token` tool.
 | Tool | Description |
 |------|-------------|
 | `get_todos_in_project` | Get all to-dos in a specific project |
-| `get_todos_in_area` | Get all to-dos in a specific area |
+| `get_todos_in_area` | Get all to-dos directly in a specific area, without its projects |
 | `get_projects_in_area` | Get all projects in a specific area |
 
 </details>

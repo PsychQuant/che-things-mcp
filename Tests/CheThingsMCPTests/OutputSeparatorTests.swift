@@ -86,6 +86,7 @@ final class OutputSeparatorTests: XCTestCase {
     func testTheReadScriptsReturnListsAndJoinNothing() {
         let scripts = [ThingsManager.tagsScript, ThingsManager.areasScript, ThingsManager.openTodosScript,
                        ThingsManager.todoContainersScript, ThingsManager.selectedTodosScript,
+                       ThingsManager.projectIdsScript,
                        ThingsManager.projectsScript(areaRef: nil), ThingsManager.todosScript(collection: "selected to dos")]
         for script in scripts {
             XCTAssertTrue(script.contains("set end of output to {"), script)
