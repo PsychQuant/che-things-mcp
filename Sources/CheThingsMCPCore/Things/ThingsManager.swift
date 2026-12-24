@@ -498,9 +498,9 @@ public actor ThingsManager {
     /// `area of projects` skips projects without an area and so cannot be aligned by index, and
     /// `projects of <area>` fails with -1728 on current Things (issue 14). A filtered call resolves
     /// the area's id first, so a missing area is an error, as before (issue 6). The number of
-    /// projects matched to an area is checked against `count of (area of projects)`, so a Things
-    /// version that stops listing projects under their area fails here instead of returning
-    /// projects without areas.
+    /// projects matched to an area is checked against `count of (area of projects)`. When they
+    /// differ (`to dos of areas` left a project out), the area is read project by project, as
+    /// before, so no project loses its area.
     static func projectsScript(areaRef: String?) -> String {
         let target = areaRef.map { "set targetAreaId to id of \($0)\n" } ?? ""
         let keep = areaRef == nil ? "true" : "projAreaId is targetAreaId"
@@ -522,7 +522,8 @@ public actor ThingsManager {
                 set projectsWithArea to count of (area of projects)
             end try
             set projectsMatched to 0
-            set output to ""
+            set projAreas to {}
+            set projAreaIds to {}
             repeat with i from 1 to projectCount
                 set projId to item i of allIds
                 set projArea to ""
@@ -535,11 +536,31 @@ public actor ThingsManager {
                         exit repeat
                     end if
                 end repeat
+                set end of projAreas to projArea
+                set end of projAreaIds to projAreaId
+            end repeat
+            if projectsMatched is not projectsWithArea then
+                set projAreas to {}
+                set projAreaIds to {}
+                repeat with i from 1 to projectCount
+                    set projArea to ""
+                    set projAreaId to ""
+                    try
+                        set projAreaRef to area of project id (item i of allIds)
+                        set projAreaId to id of projAreaRef
+                        set projArea to name of projAreaRef
+                    end try
+                    set end of projAreas to projArea
+                    set end of projAreaIds to projAreaId
+                end repeat
+            end if
+            set output to ""
+            repeat with i from 1 to projectCount
+                set projAreaId to item i of projAreaIds
                 if \(keep) then
-                    set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & (count of (item i of allTodoIds)) & \(AppleScriptText.recordSeparatorExpression)
+                    set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & (item i of projAreas) & \(AppleScriptText.fieldSeparatorExpression) & (count of (item i of allTodoIds)) & \(AppleScriptText.recordSeparatorExpression)
                 end if
             end repeat
-            if projectsMatched is not projectsWithArea then error "Things listed " & projectsMatched & " of " & projectsWithArea & " projects that have an area under that area; project areas would be incomplete" number 1001
             return output
         end tell
         """

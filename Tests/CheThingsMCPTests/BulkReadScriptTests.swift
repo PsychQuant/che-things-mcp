@@ -69,13 +69,17 @@ final class BulkReadScriptTests: XCTestCase {
         XCTAssertTrue(script.contains("set AppleScript's text item delimiters to savedDelimiters"))
     }
 
-    func testTheProjectScriptFailsLoudlyWhenAreasDoNotListTheirProjects() {
-        // Project areas come from `id of to dos of areas` listing projects. If Things stopped doing
-        // that, every project would silently lose its area; the script compares with the number of
-        // projects that have an area and raises an error instead (verify finding on issue 6).
-        let script = ThingsManager.projectsScript(areaRef: nil)
-        XCTAssertTrue(script.contains("set projectsWithArea to count of (area of projects)"))
-        XCTAssertTrue(script.contains("if projectsMatched is not projectsWithArea then error"))
+    func testTheProjectScriptReadsAreasPerProjectWhenAreasDoNotListTheirProjects() {
+        // Project areas come from `id of to dos of areas` listing projects. When that leaves out a
+        // project that has an area, the area is read project by project, as 1.7.1 did, instead of
+        // being lost (verify findings on issue 6).
+        for areaRef in [nil, #"area id "\#(Self.id)""#] {
+            let script = ThingsManager.projectsScript(areaRef: areaRef)
+            XCTAssertTrue(script.contains("set projectsWithArea to count of (area of projects)"))
+            XCTAssertTrue(script.contains("if projectsMatched is not projectsWithArea then\n"))
+            XCTAssertTrue(script.contains("set projAreaRef to area of project id (item i of allIds)"))
+            XCTAssertFalse(script.contains("then error"), "a call that worked before must not fail")
+        }
     }
 
     func testWithoutContainersTheBuilderReadsNoProjectOrAreaNames() {
