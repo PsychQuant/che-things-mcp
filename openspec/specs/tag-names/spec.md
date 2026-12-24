@@ -8,12 +8,12 @@ Keeps the tags that a tool sets on an item from becoming other tags.
 
 ### Requirement: A tag name with a comma is refused
 
-Things 3 takes the tags of a to-do, a project or an area as one text with the names separated by commas. When a name in the `tags` of a tool holds a comma, the system SHALL refuse the item with an error that quotes the name, and SHALL NOT run a script for it.
+Things 3 takes the tags of a to-do, a project or an area as one text with the names separated by commas. When a name in the `tags` of a tool holds a comma, the system SHALL refuse the item with an error, and SHALL NOT run a script for it.
 
 #### Scenario: Tags are set
 
 - **WHEN** a tool that creates or updates a to-do, a project or an area receives tags
-- **THEN** a name with a comma is refused, and other names are written as they were given
+- **THEN** a name with a comma is refused
 
 ##### Example: a name with a comma in every tool
 

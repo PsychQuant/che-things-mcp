@@ -80,7 +80,9 @@ final class ThingsUnavailableErrorTests: XCTestCase {
                 let local = script
                     .replacingOccurrences(of: #"tell application "Things3""#, with: "tell me")
                     .replacingOccurrences(of: #"count of (projects whose name is "Work")"#, with: "my question()")
-                XCTAssertFalse(local.contains("Things3") || local.contains("projects"), local)
+                guard !local.contains("Things3"), !local.contains("projects") else {
+                    throw ThingsError.scriptError("not run, it would address Things 3: \(local)")
+                }
                 return try await AppleScriptRunner.run("on question()\n\(answer)\nend question\n\(local)",
                                                        isThingsInstalled: { true })
             }, openURL: { _ in })
