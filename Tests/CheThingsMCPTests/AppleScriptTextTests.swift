@@ -9,6 +9,17 @@ final class AppleScriptTextTests: XCTestCase {
         XCTAssertEqual(AppleScriptText.escape(#"a"b\c"#), #"a\"b\\c"#)
     }
 
+    // spectra-scenario: script-text / Text with characters that AppleScript reads / a combining character after a quote
+    func testEscapeSeesACharacterThatACombiningOneFollows() {
+        // `"` followed by U+0301 is one Swift character, but AppleScript reads the quote.
+        for mark in ["\u{301}", "\u{FE0F}", "\u{200D}", "\u{20E3}", "\u{1F3FB}"] {
+            XCTAssertEqual(Array(AppleScriptText.escape("a\"\(mark)b\\\(mark)c").unicodeScalars),
+                           Array("a\\\"\(mark)b\\\\\(mark)c".unicodeScalars))
+            XCTAssertEqual(Array(AppleScriptText.escape("a\u{1F}\(mark)b\u{1E}\(mark)c").unicodeScalars),
+                           Array("a \(mark)b \(mark)c".unicodeScalars))
+        }
+    }
+
     func testLiteralIsQuotedAndEscaped() {
         XCTAssertEqual(AppleScriptText.literal(#"say "hi""#), #""say \"hi\"""#)
         XCTAssertEqual(AppleScriptText.literal(""), #""""#)

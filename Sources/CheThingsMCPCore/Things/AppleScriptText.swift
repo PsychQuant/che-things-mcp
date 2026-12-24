@@ -9,12 +9,19 @@ enum AppleScriptText {
     /// literal and `\` is the escape character, so these two are the whole set; a line break
     /// inside a literal is legal AppleScript. The output separators are replaced with a space, so
     /// text written by this server can never split a field or record when it is read back.
+    ///
+    /// Works on Unicode scalars, as the AppleScript compiler does. Swift compares whole characters,
+    /// and `"` followed by a combining accent is another character than `"`.
     static func escape(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: fieldSeparator, with: " ")
-            .replacingOccurrences(of: recordSeparator, with: " ")
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
+        var escaped = String.UnicodeScalarView()
+        for scalar in value.unicodeScalars {
+            switch scalar {
+            case "\u{1F}", "\u{1E}": escaped.append(" ")  // fieldSeparator, recordSeparator
+            case "\"", "\\": escaped.append(contentsOf: ["\\", scalar])
+            default: escaped.append(scalar)
+            }
+        }
+        return String(escaped)
     }
 
     /// `value` as a quoted, escaped AppleScript string literal.

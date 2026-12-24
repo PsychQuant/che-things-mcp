@@ -66,6 +66,15 @@ final class IDValidationTests: XCTestCase {
         await assertRejected("setChecklistItems") { try await $0.setChecklistItems(todoId: id, items: ["a"]) }
     }
 
+    // spectra-scenario: script-text / Checklist text and the token go into a URL / a token with an ampersand
+    func testTheTokenIsPercentEncoded() async throws {
+        let probe = Probe()
+        let manager = makeManager(probe)
+        await manager.setAuthToken("a&b=c+d")
+        try await manager.addChecklistItems(todoId: Self.goodID, items: ["a"])
+        XCTAssertTrue(try XCTUnwrap(probe.urls.first).absoluteString.hasSuffix("&auth-token=a%26b%3Dc%2Bd"))
+    }
+
     func testAuthTokenCannotAddURLParameters() async throws {
         let probe = Probe()
         let manager = makeManager(probe)
