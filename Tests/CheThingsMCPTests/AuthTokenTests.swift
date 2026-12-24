@@ -191,7 +191,8 @@ final class AuthTokenTests: XCTestCase {
     // MARK: - --store-auth-token
 
     private func store(_ input: String?, _ item: FakeAuthTokenItem) -> (code: Int32, text: String) {
-        StoreAuthTokenCommand.result(input: input.map { Data($0.utf8) }, tokens: AuthTokens(environment: [:], item: item))
+        StoreAuthTokenCommand.result(arguments: ["--store-auth-token"], input: { input.map { Data($0.utf8) } },
+                                     tokens: AuthTokens(environment: [:], item: item))
     }
 
     // spectra-scenario: auth-token / The user stores the token / with and without an older token
@@ -221,5 +222,25 @@ final class AuthTokenTests: XCTestCase {
         half.failureAfterRemove = errSecAuthFailed
         let result = store("new", half)
         XCTAssertTrue(result.code == 1 && result.text.contains("the older one is removed"), result.text)
+    }
+
+    // spectra-scenario: auth-token / The user stores the token / other text on the command line
+    func testTheCommandRefusesOtherTextOnTheCommandLine() {
+        for arguments in [["--store-auth-token", "abc123"], ["abc123", "--store-auth-token"], ["--store-auth-token", ""],
+                          ["--store-auth-token=abc123"], ["--store-auth-token", "--store-auth-token"]] {
+            XCTAssertTrue(StoreAuthTokenCommand.isRequested(arguments), "\(arguments)")
+            let item = FakeAuthTokenItem("old")
+            var asked = false
+            let result = StoreAuthTokenCommand.result(arguments: arguments, input: { asked = true; return Data("new".utf8) },
+                                                      tokens: AuthTokens(environment: [:], item: item))
+            XCTAssertEqual(result.code, 1, "\(arguments)")
+            XCTAssertFalse(asked, "\(arguments)")
+            XCTAssertEqual(item.token, "old")
+            XCTAssertEqual(item.calls, [], "\(arguments)")
+            XCTAssertTrue(result.text.contains("asks for the token itself"), result.text)
+            XCTAssertFalse(result.text.contains("abc123"), result.text)
+        }
+        XCTAssertFalse(StoreAuthTokenCommand.isRequested([]))
+        XCTAssertFalse(StoreAuthTokenCommand.isRequested(["abc123"]))
     }
 }

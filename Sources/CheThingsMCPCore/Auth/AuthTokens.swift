@@ -113,11 +113,19 @@ enum AuthTokenError: LocalizedError, Equatable {
 /// `CheThingsMCP --store-auth-token`: the user stores the token without showing it to a model.
 public enum StoreAuthTokenCommand {
 
+    private static let option = "--store-auth-token"
+
+    /// Whether the arguments of the process ask for this command, also when a text is joined to the option.
+    public static func isRequested(_ arguments: [String]) -> Bool {
+        arguments.contains { $0.hasPrefix(option) }
+    }
+
     /// Asks for the token in a terminal, and reads standard input otherwise. Returns the exit code of the process.
-    public static func run() -> Int32 {
-        let input = isatty(STDIN_FILENO) == 1 ? askInTerminal() : try? FileHandle.standardInput.readToEnd()
+    public static func run(arguments: [String]) -> Int32 {
         let tokens = AuthTokens(environment: [:], item: KeychainAuthTokenItem(dialogs: true))
-        let (code, text) = result(input: input, tokens: tokens)
+        let (code, text) = result(arguments: arguments, input: {
+            isatty(STDIN_FILENO) == 1 ? askInTerminal() : try? FileHandle.standardInput.readToEnd()
+        }, tokens: tokens)
         fputs(text + "\n", code == 0 ? stdout : stderr)
         return code
     }
@@ -136,10 +144,17 @@ public enum StoreAuthTokenCommand {
         return length < buffer.count - 1 ? Data(bytes: buffer, count: length) : nil
     }
 
-    /// `input` is nil when nothing could be read.
-    static func result(input: Data?, tokens: AuthTokens) -> (code: Int32, text: String) {
+    /// `input` returns nil when nothing could be read. It is not called when the command is refused.
+    static func result(arguments: [String], input: () -> Data?, tokens: AuthTokens) -> (code: Int32, text: String) {
+        guard arguments == [option] else {
+            return (1, """
+            \(option) takes no other text on the command line: it asks for the token itself, or reads it \
+            from standard input. Nothing was stored. Run it again without the other text. If that text \
+            was the token, it may still be in the history of your shell.
+            """)
+        }
         do {
-            try tokens.replace(input.flatMap { String(data: $0, encoding: .utf8) } ?? "")
+            try tokens.replace(input().flatMap { String(data: $0, encoding: .utf8) } ?? "")
             return (0, """
             The auth token is stored in the keychain (service \(KeychainAuthTokenItem.service), \
             account \(KeychainAuthTokenItem.account)).

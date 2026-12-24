@@ -22,8 +22,9 @@ if CommandLine.arguments.contains("--print-tcc-path") {
 }
 
 // Asks for the auth token, or reads it from standard input, and stores it. Exits before the server starts.
-if CommandLine.arguments.contains("--store-auth-token") {
-    exit(StoreAuthTokenCommand.run())
+let arguments = Array(CommandLine.arguments.dropFirst())
+if StoreAuthTokenCommand.isRequested(arguments) {
+    exit(StoreAuthTokenCommand.run(arguments: arguments))
 }
 
 // Entry point
