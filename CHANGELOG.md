@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- **Tool arguments no longer reach AppleScript source unescaped** (#9). Ids were inserted into scripts without escaping, and so were tags, date strings that do not parse, and list names that are not built-in lists; a `"` in any of them ended the string literal. Every tool that takes an id now refuses one outside `[A-Za-z0-9-]` (1–64 characters, the shape of a Things id) before building a script, and the other values are escaped, character by character as AppleScript reads them (a quote followed by a combining accent was missed before); a date string that is not a date is refused (#7). The URL-scheme checklist tools validate the id and encode the item text with a set that also encodes `& = + ? #`, so checklist text cannot add URL parameters; the auth token is encoded in the same way.
+
+### Fixed
+- **Explicit dates in `due_date` and `when` are stored as the day that was given, in every region** (#7). The date went to AppleScript as text, which AppleScript reads by the region format of macOS: `2027-04-12` became 18 October 2017 with region Germany. It is now built from year, month and day. `12.04.2027` is read as 12 April (it was read as 4 December).
+- **Input that is not certainly one day is refused before anything is created or changed** (#7): `04/12/2027` (April or December), `4/12/27`, `12/4`, a day that does not exist (`2027-02-30`, stored as 2 March before), an empty string, and text that is not a date. The error asks for `YYYY-MM-DD`.
+- **Dates in words are read whole or refused** (#7). Read are an English month name with day and year (`12. April 2027`, `Monday, April 12, 2027`), `today`, `tomorrow`, `in 3 days`, `in 2 weeks`, and the form in which the read tools return dates, with its time. Other forms that macOS writes in the region's language, such as `12. März 2027`, are no longer read, nor is any form in a calendar that names years in cycles of 60 (Chinese, Korean and Vietnamese lunar calendar). Refused are dates without a year (`April 12`) and everything else, `next friday` included: it means this week to some and next week to others. Before, macOS picked a date out of the text and ignored the rest, so `二月三十日` (30 February) became 2 March. Keywords such as `anytime` may have spaces around them.
+- When Things 3 is not installed or not running, the error says so, in every system language: it is decided by the AppleScript error number instead of English text (which did not match the real English message either). "Not running" has a message of its own and no longer says that Things 3 is not installed. (#10)
+- Names, notes or tags containing `|||` or `###` no longer shift fields when results are parsed (#9). Script output is now separated with control characters (U+001F / U+001E); text written by this server cannot contain them, and a record that still has the wrong number of fields (text that reached Things another way) is dropped instead of being read with shifted fields.
+- **Empty dates from `get_todos_in_project`, `get_todos_in_area` and `get_selected_todos` are now empty** (#6). These three returned the text `missing value` for a to-do with no due, scheduled or completion date (all 280 completion dates in one project); the list tools already returned an empty value, and now all of them do.
+- **`get_projects_in_area` now works** (#6, #14). It used `projects of <area>`, which current Things rejects for every area (`-1728`). It now lists all projects in one read and keeps the ones in that area; a missing area is still an error. When that read leaves out a project that has an area, both project tools read the areas project by project, as before.
+
+### Performance
+- **Five read tools read in bulk instead of one Apple Event per property per item** (#6). Measured over MCP on 441 open to-dos and 33 projects:
+
+  | Tool | 1.7.1 | Now |
+  |---|---|---|
+  | `search_todos` | 63–112 s | 5.5–8 s |
+  | `get_todos_in_project` (280 to-dos) | 24.8 s | 0.4 s |
+  | `get_projects` | 2.4 s | 0.2 s |
+  | `get_todos_in_area` | 2.0 s | 0.1 s |
+  | `get_projects_in_area` | error | 0.2 s |
+
+  `get_selected_todos` still reads item by item, now from one reading of the selection, so that a click during the call cannot mix two to-dos.
+
+  For `search_todos` the cost was the `to dos whose status is open` query, which costs 6–11 s per evaluation and was evaluated about ten times; it is now evaluated once. Results are the same as before, except that a to-do with several tags may list them in a different order.
+
+### Tests
+- Tools take an injectable script runner and URL opener, so id validation and escaping are tested without Things. `ScriptCompileTests` (`CHE_THINGS_COMPILE=1`) compiles every generated script with `osacompile`, which needs no Automation permission.
+- `LiveThingsQueryTests` (`CHE_THINGS_LIVE=1`) compares the new project and to-do scripts with the per-item scripts they replace, on real data (#6).
+
 ## [1.7.1] - 2026-10-19
 
 ### Fixed

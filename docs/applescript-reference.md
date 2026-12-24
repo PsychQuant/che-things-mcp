@@ -112,7 +112,8 @@ tell application "Things3"
     set myTodo to to do id "abc123"
     schedule myTodo for (current date)
     schedule myTodo for ((current date) + 1 * days)
-    schedule myTodo for date "2026-01-20"
+    -- an explicit date: build it from numbers first, see "Date Parsing" below
+    schedule myTodo for whenDateValue
 end tell
 ```
 
@@ -212,13 +213,22 @@ schedule myTodo for (current date)
 ```
 
 ### 3. Date Parsing
-AppleScript date parsing depends on system locale. Always use ISO format:
+AppleScript reads `date "…"` with the region settings of macOS, and no text form is safe, ISO
+included: `date "2027-04-12"` is 18 October 2017 with region Germany (#7). Build the date from
+numbers, before the `tell` block:
 ```applescript
--- Preferred (locale-independent)
-set due date of myTodo to date "2026-01-20"
-
--- May fail on non-English systems
-set due date of myTodo to date "January 20, 2026"
+set dueDateValue to current date
+set time of dueDateValue to 12 * hours  -- noon exists on every day, midnight does not
+set day of dueDateValue to 1      -- first, so that a short month does not roll over
+set year of dueDateValue to 2027
+set month of dueDateValue to 4
+set day of dueDateValue to 12
+set time of dueDateValue to 0
+-- where the clocks skip midnight, the line above goes back to 23:00 of the day before
+if day of dueDateValue is not 12 then set dueDateValue to dueDateValue + 12 * hours
+tell application "Things3"
+    set due date of myTodo to dueDateValue
+end tell
 ```
 
 ### 4. Status Values
@@ -235,7 +245,7 @@ set status of myTodo to canceled  -- correct
 
 When implementing AppleScript calls in Swift:
 
-1. **Date Handling**: Use `parseDate()` to handle all localized date formats, then output in `yyyy-MM-dd` format
+1. **Date Handling**: Use `AppleScriptDate`: it reads the argument into year, month and day, refuses input that has no single reading, and writes the statements above. Never write `date "…"` into a script
 2. **String Escaping**: Escape `\` and `"` for AppleScript strings
 3. **Execution thread**: Run every script through `AppleScriptRunner.run`, which executes `NSAppleScript` on the main thread. Apple lists `NSAppleScript` as main-thread only; running it on a background queue made Apple Events stall until the 120 s timeout (#5). Do not move it back to a background queue to "avoid blocking": scripts are serialized on the main queue instead, see #8.
 4. **List References**: Use `getListReference()` helper for locale-independent list access

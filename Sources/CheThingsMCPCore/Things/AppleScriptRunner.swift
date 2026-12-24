@@ -21,17 +21,21 @@ enum AppleScriptRunner {
     ///
     /// A host that embeds `CheThingsMCPCore` must keep the main queue serviced (run loop,
     /// `dispatchMain()` or an async top-level `await`); otherwise this never resumes.
-    static func run(_ source: String) async throws -> String {
+    ///
+    /// `isThingsInstalled` is asked only after an error whose number a missing Things 3 shares with
+    /// other script errors; tests replace it.
+    static func run(_ source: String,
+                    isThingsInstalled: @escaping @Sendable () -> Bool = { AutomationProbe.isInstalled() }) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             DispatchQueue.main.async {
-                continuation.resume(with: execute(source).mapError { $0 as Error })
+                continuation.resume(with: execute(source, isThingsInstalled).mapError { $0 as Error })
             }
         }
     }
 
     /// Executes `source` synchronously on the calling thread. Private so that `run(_:)`, which
     /// puts it on the main thread, stays the only way in (issue 5).
-    private static func execute(_ source: String) -> Result<String, ThingsError> {
+    private static func execute(_ source: String, _ isThingsInstalled: () -> Bool) -> Result<String, ThingsError> {
         guard let appleScript = NSAppleScript(source: source) else {
             return .failure(.scriptError("Failed to create AppleScript"))
         }
@@ -41,14 +45,16 @@ enum AppleScriptRunner {
 
         if let error = error {
             let errorMessage = error[NSAppleScript.errorMessage] as? String ?? "Unknown error"
+            let errorNumber = error[NSAppleScript.errorNumber] as? Int
             if let authError = ThingsError.authorizationError(
-                errorNumber: error[NSAppleScript.errorNumber] as? Int,
+                errorNumber: errorNumber,
                 message: errorMessage,
                 binaryPath: AutomationSetup.currentBinaryPath()) {
                 return .failure(authError)
             }
-            if errorMessage.contains("Application isn't running") || errorMessage.contains("Can't get application") {
-                return .failure(.thingsNotInstalled)
+            if let unavailable = ThingsError.unavailableError(
+                errorNumber: errorNumber, message: errorMessage, isInstalled: isThingsInstalled) {
+                return .failure(unavailable)
             }
             return .failure(.scriptError(errorMessage))
         }
