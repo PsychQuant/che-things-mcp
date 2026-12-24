@@ -7,7 +7,7 @@ import XCTest
 ///
 /// Each test runs the production script and a reference script — the version these tools used
 /// before issue 5 (tags, areas) or issue 6 (projects, to-dos) — and requires byte-identical
-/// output. The reference is the old behavior, so a bulk rewrite that changes order, separators or
+/// output of the runner. The reference is the old behavior, so a bulk rewrite that changes order, separators or
 /// the handling of missing values fails here. The two differences issue 6 accepts are applied to
 /// the reference explicitly, so any other difference still fails.
 final class LiveThingsQueryTests: XCTestCase {
@@ -16,6 +16,10 @@ final class LiveThingsQueryTests: XCTestCase {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["CHE_THINGS_LIVE"] == "1",
                           "set CHE_THINGS_LIVE=1 with Things 3 running to run live checks")
     }
+
+    /// The reference scripts join their fields and records themselves, as the production scripts did
+    /// before issue 23.
+    private static let unitSeparator = "(character id 31)", rowSeparator = "(character id 30)"
 
     private static let perItemTags = """
     tell application "Things3"
@@ -27,7 +31,7 @@ final class LiveThingsQueryTests: XCTestCase {
             try
                 set parentName to name of parent tag of t
             end try
-            set output to output & tagId & \(AppleScriptText.fieldSeparatorExpression) & tagName & \(AppleScriptText.fieldSeparatorExpression) & parentName & \(AppleScriptText.recordSeparatorExpression)
+            set output to output & tagId & \(unitSeparator) & tagName & \(unitSeparator) & parentName & \(rowSeparator)
         end repeat
         return output
     end tell
@@ -40,7 +44,7 @@ final class LiveThingsQueryTests: XCTestCase {
             set areaId to id of a
             set areaName to name of a
             set areaTags to tag names of a
-            set output to output & areaId & \(AppleScriptText.fieldSeparatorExpression) & areaName & \(AppleScriptText.fieldSeparatorExpression) & areaTags & \(AppleScriptText.recordSeparatorExpression)
+            set output to output & areaId & \(unitSeparator) & areaName & \(unitSeparator) & areaTags & \(rowSeparator)
         end repeat
         return output
     end tell
@@ -83,7 +87,7 @@ final class LiveThingsQueryTests: XCTestCase {
                 set projArea to name of area of p
             end try
             set projTodoCount to count of to dos of p
-            set output to output & projId & \(AppleScriptText.fieldSeparatorExpression) & projName & \(AppleScriptText.fieldSeparatorExpression) & projNotes & \(AppleScriptText.fieldSeparatorExpression) & projStatus & \(AppleScriptText.fieldSeparatorExpression) & projTags & \(AppleScriptText.fieldSeparatorExpression) & projArea & \(AppleScriptText.fieldSeparatorExpression) & projTodoCount & \(AppleScriptText.recordSeparatorExpression)
+            set output to output & projId & \(unitSeparator) & projName & \(unitSeparator) & projNotes & \(unitSeparator) & projStatus & \(unitSeparator) & projTags & \(unitSeparator) & projArea & \(unitSeparator) & projTodoCount & \(rowSeparator)
         end repeat
         return output
     end tell
@@ -114,7 +118,7 @@ final class LiveThingsQueryTests: XCTestCase {
                 try
                     set todoArea to name of area of t
                 end try
-                set output to output & (id of t) & \(AppleScriptText.fieldSeparatorExpression) & (name of t) & \(AppleScriptText.fieldSeparatorExpression) & (notes of t) & \(AppleScriptText.fieldSeparatorExpression) & (status of t) & \(AppleScriptText.fieldSeparatorExpression) & (tag names of t) & \(AppleScriptText.fieldSeparatorExpression) & todoDueDate & \(AppleScriptText.fieldSeparatorExpression) & todoScheduledDate & \(AppleScriptText.fieldSeparatorExpression) & todoCompletionDate & \(AppleScriptText.fieldSeparatorExpression) & todoProject & \(AppleScriptText.fieldSeparatorExpression) & todoArea & \(AppleScriptText.recordSeparatorExpression)
+                set output to output & (id of t) & \(unitSeparator) & (name of t) & \(unitSeparator) & (notes of t) & \(unitSeparator) & (status of t) & \(unitSeparator) & (tag names of t) & \(unitSeparator) & todoDueDate & \(unitSeparator) & todoScheduledDate & \(unitSeparator) & todoCompletionDate & \(unitSeparator) & todoProject & \(unitSeparator) & todoArea & \(rowSeparator)
             end repeat
             return output
         end tell
@@ -183,7 +187,7 @@ final class LiveThingsQueryTests: XCTestCase {
                 set areaStr to item i of allAreas as string
             end if
 
-            set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
+            set output to output & (item i of allIds) & \(unitSeparator) & (item i of allNames) & \(unitSeparator) & (item i of allNotes) & \(unitSeparator) & (item i of allStatuses) & \(unitSeparator) & (item i of allTags) & \(unitSeparator) & dueStr & \(unitSeparator) & schedStr & \(unitSeparator) & compStr & \(unitSeparator) & projStr & \(unitSeparator) & areaStr & \(rowSeparator)
         end repeat
 
         return output
@@ -238,7 +242,7 @@ final class LiveThingsQueryTests: XCTestCase {
         }
         let reference = Self.records(try await AppleScriptRunner.run(Self.openTodosBefore6))
         XCTAssertFalse(reference.isEmpty, "no open to-dos to compare")
-        let containers = ThingsManager.parseContainers(try await AppleScriptRunner.run(ThingsManager.todoContainersScript))
+        let containers = try ThingsManager.parseContainers(try await AppleScriptRunner.run(ThingsManager.todoContainersScript))
         let production = Self.records(try await AppleScriptRunner.run(ThingsManager.openTodosScript)).map { row in
             Array(row.prefix(8)) + [containers.project[row[0]] ?? "", containers.area[row[0]] ?? ""]
         }

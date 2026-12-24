@@ -14,7 +14,6 @@ final class ScriptInterpolationGuardTests: XCTestCase {
     private static let escapingCalls = ["escapeForAppleScript(", "AppleScriptText.literal(", "getListReference("]
     /// Built in this code from script text, constants, numbers and escaped values.
     private static let builtHere: Set<String> = [
-        "AppleScriptText.fieldSeparatorExpression", "AppleScriptText.recordSeparatorExpression",
         "listId", "listRef", "projectRef", "areaRef", "collection", "containerReads", "target", "keep",
         "properties", #"properties.joined(separator: ", ")"#, #"updates.joined(separator: "\n            ")"#,
         #"postCreateStatements.joined(separator: "\n            ")"#, "moveCommand", "showCommand", "status", "varName",

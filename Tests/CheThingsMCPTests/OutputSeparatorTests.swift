@@ -51,30 +51,45 @@ final class OutputSeparatorTests: XCTestCase {
         XCTAssertEqual(tags.first?.parentTagName, "Parent|||P")
     }
 
-    // spectra-scenario: script-text / A text in Things 3 holds a separator / a record with one field too many
-    func testARecordWithTheWrongFieldCountIsDroppedNotShifted() async throws {
-        // Text written outside this server (sync, import) could still contain a separator. A record
-        // that then has extra fields must be dropped, not read with shifted fields, and the records
-        // around it must survive.
-        let shifted = Self.record(["ID1", "name", "extra", "", "open", "", "", "", "", "", ""])  // 11 fields
-        let good = Self.record(["ID2", "kept", "", "open", "", "", "", "", "", ""])
-        let todos = try await manager(returning: shifted + good).getSelectedTodos()
-        XCTAssertEqual(todos.map(\.id), ["ID2"])
-
-        let projects = try await manager(returning: Self.record(["P1", "n", "", "open", "", "A", "3", "x"])
-                                          + Self.record(["P2", "m", "", "open", "", "", "1"])).getProjects()
-        XCTAssertEqual(projects.map(\.id), ["P2"])
-        let areas = try await manager(returning: Self.record(["A1", "n", "", "x"]) + Self.record(["A2", "m", ""])).getAreas()
-        XCTAssertEqual(areas.map(\.id), ["A2"])
-        let tags = try await manager(returning: Self.record(["T1", "n", "", "x"]) + Self.record(["T2", "m", ""])).getTags()
-        XCTAssertEqual(tags.map(\.id), ["T2"])
+    // spectra-scenario: script-text / A record cannot be read / a record with one field too many
+    func testARecordWithTheWrongFieldCountFailsTheCall() async {
+        // The record is not read with shifted fields, and it is not left out without a word (issue 23).
+        let todo = ["ID2", "kept", "", "open", "", "", "", "", "", ""]
+        let project = ["P2", "m", "", "open", "", "", "1"], three = ["A2", "m", ""]
+        let reads: [(String, [String], (ThingsManager) async throws -> Void)] = [
+            ("to-dos", todo, { _ = try await $0.getSelectedTodos() }),
+            ("projects", project, { _ = try await $0.getProjects() }),
+            ("areas", three, { _ = try await $0.getAreas() }),
+            ("tags", three, { _ = try await $0.getTags() }),
+        ]
+        for (name, good, read) in reads {
+            for bad in [good + ["x"], Array(good.dropLast())] {
+                let output = Self.record(bad) + Self.record(good)
+                await assertScriptError(name) { try await read(self.manager(returning: output)) }
+            }
+        }
+        await assertScriptError("containers") {
+            _ = try ThingsManager.parseContainers(Self.record(["project", "Groceries", "T1", "x"]))
+        }
     }
 
-    func testScriptsEmitTheSharedSeparatorsNotTheOldOnes() {
-        for script in [ThingsManager.tagsScript, ThingsManager.areasScript] {
-            XCTAssertTrue(script.contains(AppleScriptText.fieldSeparatorExpression))
-            XCTAssertTrue(script.contains(AppleScriptText.recordSeparatorExpression))
-            XCTAssertFalse(script.contains("\"|||\"") || script.contains("\"###\""))
+    private func assertScriptError(_ name: String, _ call: () async throws -> Void) async {
+        do {
+            try await call()
+            XCTFail("\(name): expected an error")
+        } catch {
+            guard case ThingsError.scriptError = error else { return XCTFail("\(name): got \(error)") }
+        }
+    }
+
+    /// The scripts hand over lists; what separates fields and records is not theirs to write (issue 23).
+    func testTheReadScriptsReturnListsAndJoinNothing() {
+        let scripts = [ThingsManager.tagsScript, ThingsManager.areasScript, ThingsManager.openTodosScript,
+                       ThingsManager.todoContainersScript, ThingsManager.selectedTodosScript,
+                       ThingsManager.projectsScript(areaRef: nil), ThingsManager.todosScript(collection: "selected to dos")]
+        for script in scripts {
+            XCTAssertTrue(script.contains("set end of output to {"), script)
+            XCTAssertFalse(script.contains(" & ") || script.contains("character id"), script)
         }
     }
 }

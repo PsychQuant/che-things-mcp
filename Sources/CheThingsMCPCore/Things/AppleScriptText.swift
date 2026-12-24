@@ -46,15 +46,20 @@ enum AppleScriptText {
         return id
     }
 
-    /// Separates fields of one record in script output (issue 9; `|||` occurred in ordinary text).
-    /// Text this server writes cannot contain it (`escape` replaces it), but text that reaches
-    /// Things another way (sync, import, the Things UI) still could. The parsers therefore require
-    /// the exact field count and drop a record that does not have it, rather than read it shifted.
+    /// `value` with a space for each `fieldSeparator` and `recordSeparator`, scalar by scalar like
+    /// `escape`: text that Things 3 returns (sync, import, the Things UI) may hold them, and must not
+    /// move a field, hide a record or add one (issue 23).
+    static func withoutSeparators(_ value: String) -> String {
+        var clean = String.UnicodeScalarView()
+        for scalar in value.unicodeScalars {
+            clean.append(scalar == "\u{1F}" || scalar == "\u{1E}" ? " " : scalar)
+        }
+        return String(clean)
+    }
+
+    /// Separates the fields of one record in the output of `AppleScriptRunner` (issue 9; `|||`
+    /// occurred in ordinary text).
     static let fieldSeparator = "\u{1F}"
-    /// Separates records in script output.
+    /// Separates the records.
     static let recordSeparator = "\u{1E}"
-    /// AppleScript expression producing `fieldSeparator`.
-    static let fieldSeparatorExpression = "(character id 31)"
-    /// AppleScript expression producing `recordSeparator`.
-    static let recordSeparatorExpression = "(character id 30)"
 }
