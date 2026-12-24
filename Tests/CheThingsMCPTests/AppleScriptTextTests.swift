@@ -20,6 +20,15 @@ final class AppleScriptTextTests: XCTestCase {
         }
     }
 
+    // spectra-scenario: script-text / The first character of a text is U+FEFF / at the start and in the middle
+    /// AppleScript counts the characters it read. The script addresses no application.
+    func testAppleScriptLeavesOutAByteOrderMarkAtTheStart() async throws {
+        for (text, count) in [("\u{FEFF}ab", "2"), ("a\u{FEFF}b", "3")] {
+            let output = try await AppleScriptRunner.run("return (length of \(AppleScriptText.literal(text))) as text")
+            XCTAssertEqual(output, count, text.debugDescription)
+        }
+    }
+
     func testLiteralIsQuotedAndEscaped() {
         XCTAssertEqual(AppleScriptText.literal(#"say "hi""#), #""say \"hi\"""#)
         XCTAssertEqual(AppleScriptText.literal(""), #""""#)
