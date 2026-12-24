@@ -33,7 +33,7 @@ final class AppleScriptDateTests: XCTestCase {
             ("0027-04-12", nil), ("2570-04-12", nil), ("2027", nil), ("04 12 2027", nil),
             ("2027-04-12 to 2027-04-15", nil), ("Monday, 12/04/2027", nil), ("2027-02-30 or so", nil),
             ("2027-04-12 10:00 to 2027-04-15", nil), ("2027-04-12 10:00 or 2027-05-01 10:00", nil), ("2027-04-12 99:99", nil),
-            ("2027-04-12 3pm", nil), ("20270412T150000", nil), ("202704-12", nil),
+            ("2027-04-12 3pm", nil), ("2027-04-12 3:00 PM +08:00", nil), ("20270412T150000", nil), ("202704-12", nil),
         ]
         for region in Self.regions {
             for zone in Self.zones {
@@ -56,7 +56,7 @@ final class AppleScriptDateTests: XCTestCase {
             ("February 30, 2027", nil), ("二月三十日", nil), ("2027年二月三十日", nil), ("四月三十一日", nil),
             ("Monday, April 13, 2027", nil),
             // no year
-            ("April 12", nil), ("12 April", nil), ("4月12日", nil), ("Feb 30", nil), ("April 12, 28", nil), ("12. Mai 28", nil),
+            ("April 12", nil), ("12 April", nil), ("April 12. 2027", nil), ("4月12日", nil), ("Feb 30", nil), ("April 12, 28", nil), ("12. Mai 28", nil),
             // more than one day, or words that are not understood
             ("April 12 or 13, 2027", nil), ("12 or 13 April 2027", nil), ("April 12 to April 15", nil), ("April 12 last year", nil),
             ("四月十二日或十三日", nil), ("去年四月十二日", nil), ("April 12 twenty twenty-eight", nil),
@@ -87,9 +87,12 @@ final class AppleScriptDateTests: XCTestCase {
                 for (date, time) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none)] {
                     formatter.dateStyle = date
                     formatter.timeStyle = time
-                    let input = formatter.string(from: day)
-                    XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: formatter.locale)),
-                                   parts.map(String.init).joined(separator: "-"), "\(input), \(region)")
+                    let written = formatter.string(from: day)
+                    // As macOS writes it, and with its spaces typed anew: many regions write a no-break space.
+                    for input in Set([written, Self.replacingSpaces(in: written, with: " "), Self.replacingSpaces(in: written, with: "\u{A0}")]) {
+                        XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: formatter.locale)),
+                                       parts.map(String.init).joined(separator: "-"), "\(input.debugDescription), \(region)")
+                    }
                 }
             }
         }
@@ -98,8 +101,10 @@ final class AppleScriptDateTests: XCTestCase {
         for input in ["Dienstag, 12. April 2027", "30. Februar 2027", "Montag, 12. April 2027 um 00:00:00 oder später"] {
             XCTAssertNil(AppleScriptDate.parse(input, locale: german), input)
         }
-        // A copy that lost the narrow space before AM.
-        XCTAssertEqual(text(AppleScriptDate.parse("Monday, April 12, 2027 at 12:00:00 AM", locale: Locale(identifier: "en_US"))), "2027-4-12")
+    }
+
+    private static func replacingSpaces(in text: String, with space: Unicode.Scalar) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { $0.properties.generalCategory == .spaceSeparator ? space : $0 }))
     }
 
     /// AppleScript itself builds the day from the statements. They address no application.
@@ -248,6 +253,7 @@ final class AppleScriptDateTests: XCTestCase {
         }
     }
 
+    // spectra-scenario: explicit-dates / One item of a batch has an unreadable date / two items
     func testABatchReportsTheUnreadableDateAndGoesOn() async {
         let (manager, recorder) = recording()
         let result = await manager.createTodosBatch(items: [["name": "a", "due_date": "soonish"], ["name": "b", "due_date": "2027-04-12"]])

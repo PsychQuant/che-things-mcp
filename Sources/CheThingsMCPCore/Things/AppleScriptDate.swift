@@ -156,20 +156,36 @@ struct AppleScriptDate: Equatable {
     /// day it was read as; only the kind of space may differ.
     private static func inSystemForm(_ text: String, calendar: Calendar, locale: Locale) -> AppleScriptDate? {
         guard text.contains(where: \.isLetter) else { return nil }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.timeZone = calendar.timeZone
+        let plainText = withPlainSpaces(text)
         for (dateStyle, timeStyle) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none), (.long, .none)] {
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = calendar.timeZone
             formatter.dateStyle = dateStyle
             formatter.timeStyle = timeStyle
-            if let date = formatter.date(from: text), withPlainSpaces(formatter.string(from: date)) == withPlainSpaces(text) {
-                return AppleScriptDate(date, calendar)
+            // Many regions write no-break spaces, which are lost when the text is typed anew. The
+            // formatter reads only the kind of space it writes, so the second one writes plain spaces.
+            for (reader, written) in [(formatter, text), (withPlainSpaces(formatter), plainText)] {
+                if let date = reader.date(from: written), withPlainSpaces(reader.string(from: date)) == plainText {
+                    return AppleScriptDate(date, calendar)
+                }
             }
         }
         return nil
     }
 
-    private static func withPlainSpaces(_ text: String) -> [Unicode.Scalar] {
-        text.unicodeScalars.map { $0.properties.generalCategory == .spaceSeparator ? " " : $0 }
+    private static func withPlainSpaces(_ text: String) -> String {
+        String(String.UnicodeScalarView(text.unicodeScalars.map { $0.properties.generalCategory == .spaceSeparator ? " " : $0 }))
+    }
+
+    private static func withPlainSpaces(_ formatter: DateFormatter) -> DateFormatter {
+        let plain = DateFormatter()
+        plain.locale = formatter.locale
+        plain.timeZone = formatter.timeZone
+        plain.dateFormat = withPlainSpaces(formatter.dateFormat)
+        plain.amSymbol = withPlainSpaces(formatter.amSymbol)
+        plain.pmSymbol = withPlainSpaces(formatter.pmSymbol)
+        plain.weekdaySymbols = formatter.weekdaySymbols.map { withPlainSpaces($0) }
+        return plain
     }
 }
