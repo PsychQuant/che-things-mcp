@@ -251,7 +251,7 @@ public actor ThingsManager {
     tell application "Things3"
         set allIds to id of areas
         set areaCount to count of allIds
-        if areaCount = 0 then return ""
+        if areaCount = 0 then return {}
         set allNames to name of areas
         set allTags to tag names of areas
         if (count of allNames) is not areaCount or (count of allTags) is not areaCount then
@@ -280,7 +280,7 @@ public actor ThingsManager {
     tell application "Things3"
         set allIds to id of tags
         set tagCount to count of allIds
-        if tagCount = 0 then return ""
+        if tagCount = 0 then return {}
         set allNames to name of tags
         set allParents to {}
         try
@@ -351,7 +351,7 @@ public actor ThingsManager {
         return """
         tell application "Things3"
             set todoCount to count of \(collection)
-            if todoCount = 0 then return ""
+            if todoCount = 0 then return {}
 
             -- Batch fetch all properties (8 Apple Events instead of M×N)
             set allIds to id of \(collection)
@@ -508,7 +508,7 @@ public actor ThingsManager {
         tell application "Things3"
             \(target)set allIds to id of projects
             set projectCount to count of allIds
-            if projectCount = 0 then return ""
+            if projectCount = 0 then return {}
             set allNames to name of projects
             set allNotes to notes of projects
             set allStatuses to status of projects

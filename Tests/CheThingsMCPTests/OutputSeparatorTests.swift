@@ -91,6 +91,8 @@ final class OutputSeparatorTests: XCTestCase {
         for script in scripts {
             XCTAssertTrue(script.contains("set end of output to {"), script)
             XCTAssertFalse(script.contains(" & ") || script.contains("character id"), script)
+            // Nothing to read is an empty list, as the specification says (issue 27).
+            XCTAssertFalse(script.contains(#"return ""#), script)
         }
     }
 }
