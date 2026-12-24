@@ -24,7 +24,7 @@
 
 #### Option A: MCPB One-Click Install (Recommended)
 
-Download the latest `.mcpb` file from [Releases](https://github.com/kiki830621/che-things-mcp/releases) and double-click to install.
+Download the latest `.mcpb` file from [Releases](https://github.com/PsychQuant/che-things-mcp/releases) and double-click to install.
 
 #### Option B: Manual Configuration
 
@@ -42,6 +42,19 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ### For Claude Code (CLI)
 
+#### Option A: Plugin (Recommended)
+
+```
+/plugin marketplace add PsychQuant/psychquant-claude-plugins
+/plugin install che-things-mcp@psychquant-claude-plugins
+```
+
+The plugin downloads the binary to `~/bin/CheThingsMCP`, and the newer one when an update of the plugin asks for it. Claude Code does not update plugins of this marketplace by itself unless you turn that on: `/plugin` > **Marketplaces** > `psychquant-claude-plugins` > auto-update. Without it, run `claude plugin update che-things-mcp@psychquant-claude-plugins` now and then.
+
+#### Option B: Register the binary yourself
+
+> ⚠️ **This binary never updates itself, and nothing tells you when a fix is released.** To update it, run the `rm`, `curl` and `chmod` lines again and restart Claude Code. `~/bin/CheThingsMCP --version` prints the version that you have; the newest one is on the [releases page](https://github.com/PsychQuant/che-things-mcp/releases/latest).
+
 ```bash
 # Create ~/bin if it doesn't exist
 mkdir -p ~/bin
@@ -49,7 +62,7 @@ mkdir -p ~/bin
 # Download the latest release. Remove the old file first: overwriting a binary that a running
 # process holds open can leave a stale code-signature cache, and macOS then kills the new one.
 rm -f ~/bin/CheThingsMCP
-curl -L https://github.com/kiki830621/che-things-mcp/releases/latest/download/CheThingsMCP -o ~/bin/CheThingsMCP
+curl -L https://github.com/PsychQuant/che-things-mcp/releases/latest/download/CheThingsMCP -o ~/bin/CheThingsMCP
 chmod +x ~/bin/CheThingsMCP
 
 # Add to Claude Code
@@ -62,7 +75,7 @@ claude mcp add --scope user --transport stdio che-things-mcp -- ~/bin/CheThingsM
 ### Build from Source
 
 ```bash
-git clone https://github.com/kiki830621/che-things-mcp.git
+git clone https://github.com/PsychQuant/che-things-mcp.git
 cd che-things-mcp
 swift build -c release
 
@@ -99,7 +112,23 @@ Some operations (like checklist management) require a Things3 auth token.
 2. Go to **General** → **Enable Things URLs**
 3. Click **Manage** and copy your token
 
-### Configuration
+### Storing it (releases after v1.7.1)
+
+Copy the token, then run this in a terminal:
+
+```bash
+pbpaste | ~/bin/CheThingsMCP --store-auth-token
+```
+
+It stores the token in the macOS keychain, in place of an older one. The server reads it from there after every restart, however it was installed. The token does not appear on the screen, in the shell history or in a conversation. When the server runs from another place, as with the `.mcpb` file, use the command that `check_auth_status` prints: it has the right path.
+
+The tool `set_auth_token` stores a token in the keychain too, but the token then passes through the conversation. It works only while there is no token: **it never replaces one**. To replace a token, run the command above, or change the environment variable below if you use it.
+
+`check_auth_status` says where the token comes from (`environment`, `keychain`, `none`, or `unknown` when the keychain cannot be read), never what it is. If it says `unknown`, run the command above again: macOS decides which program may read the item, and the one that stored it may.
+
+### With an environment variable
+
+A token in the environment variable `THINGS3_AUTH_TOKEN` goes before the one in the keychain. Up to v1.7.1 this is the only way to keep a token.
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
@@ -123,8 +152,6 @@ claude mcp add --scope user --transport stdio che-things-mcp \
   --env THINGS3_AUTH_TOKEN=your-token \
   -- ~/bin/CheThingsMCP
 ```
-
-You can also set the token at runtime using the `set_auth_token` tool.
 
 ---
 
@@ -305,8 +332,8 @@ Batch operations return detailed results:
 
 | Tool | Description |
 |------|-------------|
-| `set_auth_token` | Set the Things3 auth token at runtime |
-| `check_auth_status` | Check if auth token is configured |
+| `set_auth_token` | Store the Things3 auth token in the keychain when there is none; never replaces one |
+| `check_auth_status` | Check if auth token is configured, and where it comes from |
 
 </details>
 

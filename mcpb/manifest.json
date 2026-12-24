@@ -11,14 +11,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kiki830621/che-things-mcp.git"
+    "url": "https://github.com/PsychQuant/che-things-mcp.git"
   },
-  "homepage": "https://github.com/kiki830621/che-things-mcp",
-  "support": "https://github.com/kiki830621/che-things-mcp/issues",
+  "homepage": "https://github.com/PsychQuant/che-things-mcp",
+  "support": "https://github.com/PsychQuant/che-things-mcp/issues",
   "icon": "icon.png",
   "keywords": ["things3", "tasks", "todo", "gtd", "productivity", "macos", "applescript"],
   "license": "MIT",
-  "privacy_policies": ["https://github.com/kiki830621/che-things-mcp/blob/main/mcpb/PRIVACY.md"],
+  "privacy_policies": ["https://github.com/PsychQuant/che-things-mcp/blob/main/mcpb/PRIVACY.md"],
   "server": {
     "type": "binary",
     "entry_point": "server/CheThingsMCP",
@@ -75,8 +75,8 @@
     { "name": "update_todos_batch", "description": "Update multiple to-dos in a single operation" },
     { "name": "add_checklist_items", "description": "Add checklist items to an existing to-do (append mode)" },
     { "name": "set_checklist_items", "description": "Set checklist items for a to-do (replaces existing)" },
-    { "name": "set_auth_token", "description": "Set the Things3 auth token at runtime" },
-    { "name": "check_auth_status", "description": "Check if auth token is configured" }
+    { "name": "set_auth_token", "description": "Store the Things3 auth token in the keychain when there is none; never replaces one" },
+    { "name": "check_auth_status", "description": "Check if auth token is configured, and where it comes from" }
   ],
   "compatibility": {
     "platforms": ["darwin"]

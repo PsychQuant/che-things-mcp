@@ -16,10 +16,10 @@ This MCP server accesses the following data on your Mac:
 
 ## Data Storage
 
-**No data is stored** outside of Things 3.
+**No task or project data is stored** outside of Things 3. The one thing this server can store is your Things 3 auth token, in the macOS keychain, and only when you or a client ask it to (see [below](#optional-things-3-auth-token)).
 
 - All task and project data remains in your Things 3 app
-- No data is written to external files, databases, or caches
+- No task or project data is written to external files, databases, or caches
 - No data is transmitted to external servers or cloud services
 - All operations are performed locally on your Mac via AppleScript
 
@@ -46,6 +46,8 @@ On first use, macOS will automatically prompt for this permission.
 ### Optional: Things 3 Auth Token
 - **Purpose**: Enable URL Scheme operations (like checklist management)
 - **How to get**: Things 3 → Settings → General → Enable Things URLs → Manage
+- **Where it is kept**: In the environment variable `THINGS3_AUTH_TOKEN`, if you set it, or in the macOS keychain (service `com.checheng.CheThingsMCP`, account `THINGS3_AUTH_TOKEN`) after `CheThingsMCP --store-auth-token` or the tool `set_auth_token`
+- **How to delete it**: `security delete-generic-password -s com.checheng.CheThingsMCP -a THINGS3_AUTH_TOKEN`, or delete the item in Keychain Access
 - **Note**: The auth token is only used for local URL Scheme calls, never transmitted externally
 
 ## How to Grant Permissions
@@ -80,7 +82,7 @@ This server does **not** connect to any third-party services:
 
 che-things-mcp is open source software licensed under the MIT License. You can review the source code to verify these privacy practices:
 
-- Repository: https://github.com/kiki830621/che-things-mcp
+- Repository: https://github.com/PsychQuant/che-things-mcp
 - All code is available for inspection
 - No hidden functionality
 - No obfuscated network calls

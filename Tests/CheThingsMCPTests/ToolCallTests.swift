@@ -18,8 +18,7 @@ final class ToolCallTests: XCTestCase {
     private func call(_ tool: String, _ json: String) async throws -> (text: String, isError: Bool, probe: Probe) {
         let probe = Probe()
         let manager = ThingsManager(runScript: { probe.scripts.append($0); return "found" },
-                                    openURL: { probe.urls.append($0) })
-        await manager.setAuthToken("token")
+                                    openURL: { probe.urls.append($0) }, token: "token")
         let server = try await CheThingsMCPServer(thingsManager: manager)
         let arguments = try JSONDecoder().decode([String: Value].self, from: Data(json.utf8))
         let result = await server.executeToolCall(.init(name: tool, arguments: arguments))

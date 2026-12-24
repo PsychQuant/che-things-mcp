@@ -21,6 +21,11 @@ if CommandLine.arguments.contains("--print-tcc-path") {
     exit(AutomationSetup.printStatus())
 }
 
+// Stores the auth token from standard input. Exits before the server starts.
+if CommandLine.arguments.contains("--store-auth-token") {
+    exit(StoreAuthTokenCommand.run())
+}
+
 // Entry point
 let server = try await CheThingsMCPServer()
 try await server.run()
