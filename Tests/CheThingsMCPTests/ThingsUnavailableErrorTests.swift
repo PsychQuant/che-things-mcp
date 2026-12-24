@@ -71,7 +71,7 @@ final class ThingsUnavailableErrorTests: XCTestCase {
             (#"error "x" number -1728"#, notFound),
             (#"error "x" number -600"#, .thingsNotRunning),
             (#"error "x" number -1743"#, .automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath())),
-            (#"error "x" number -1712"#, .scriptError("x")),
+            (#"error "x" number -1712"#, .notStarted),
         ]
         for (answer, expected) in cases {
             let recorder = Recorder()

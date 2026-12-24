@@ -15,22 +15,17 @@ enum AppleScriptRunner {
     ///
     /// The main thread is free here: `main.swift` awaits the server at top level, and the stdio
     /// transport does not use the main actor, so protocol messages (`ping`, `tools/list`) are
-    /// answered while a script runs. Tool calls, however, run one at a time in arrival order: a
-    /// long script delays every later call, writes included (measured: `get_tags` waited 37.6 s
-    /// behind a 40.6 s `search_todos`). This is a trade-off against the stalls; see issue 8.
+    /// answered while a script runs. Scripts run one at a time in arrival order: a long one delays
+    /// every later call, writes included. `ScriptQueue` limits how long a call waits (issue 8).
     ///
     /// A host that embeds `CheThingsMCPCore` must keep the main queue serviced (run loop,
-    /// `dispatchMain()` or an async top-level `await`); otherwise this never resumes.
+    /// `dispatchMain()` or an async top-level `await`); otherwise no script starts.
     ///
     /// `isThingsInstalled` is asked only after an error whose number a missing Things 3 shares with
     /// other script errors; tests replace it.
     static func run(_ source: String,
                     isThingsInstalled: @escaping @Sendable () -> Bool = { AutomationProbe.isInstalled() }) async throws -> String {
-        try await withCheckedThrowingContinuation { continuation in
-            DispatchQueue.main.async {
-                continuation.resume(with: execute(source, isThingsInstalled).mapError { $0 as Error })
-            }
-        }
+        try await ScriptQueue.run { execute(source, isThingsInstalled) }
     }
 
     /// Executes `source` synchronously on the calling thread. Private so that `run(_:)`, which
@@ -46,6 +41,8 @@ enum AppleScriptRunner {
         if let error = error {
             let errorMessage = error[NSAppleScript.errorMessage] as? String ?? "Unknown error"
             let errorNumber = error[NSAppleScript.errorNumber] as? Int
+            // The event was sent and Things 3 did not answer it in time: it may still do what it was asked.
+            if errorNumber == errAETimeout { return .failure(.resultUnknown) }
             if let authError = ThingsError.authorizationError(
                 errorNumber: errorNumber,
                 message: errorMessage,
