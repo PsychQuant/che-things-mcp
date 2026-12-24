@@ -84,7 +84,7 @@ The system SHALL take the auth token from the environment variable `THINGS3_AUTH
 ---
 ### Requirement: The user stores or replaces the token with a command
 
-`CheThingsMCP --store-auth-token` SHALL store a token in the keychain in place of the one that is there, and exit without starting the server. When standard input is a terminal, it SHALL ask for the token there and not show what is typed or pasted; otherwise it SHALL read the token from standard input. It SHALL NOT print the token. A text that `set_auth_token` would refuse as not a token SHALL be refused, and the stored token SHALL stay. The exit code SHALL be 0 when the token is stored and 1 when it is not, also when nothing can be read. It removes the older item before it adds the new one; when only the second step fails, the message SHALL say that the older token is removed.
+`CheThingsMCP --store-auth-token` SHALL store a token in the keychain in place of the one that is there, and exit without starting the server. When standard input is a terminal, it SHALL ask for the token there and not show what is typed or pasted; the text is then the line that the terminal hands over, up to the first line break or U+0000, and a line of 1023 bytes or more SHALL be refused. Otherwise it SHALL read the token from standard input. It SHALL NOT print the token. A text that `set_auth_token` would refuse as not a token SHALL be refused, and the stored token SHALL stay. The exit code SHALL be 0 when the token is stored and 1 when it is not, also when nothing can be read. It removes the older item before it adds the new one; when only the second step fails, the message SHALL say that the older token is removed.
 
 #### Scenario: The user stores the token
 
