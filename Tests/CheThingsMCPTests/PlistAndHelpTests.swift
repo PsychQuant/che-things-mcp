@@ -97,5 +97,6 @@ final class PlistAndHelpTests: XCTestCase {
     func testHelpDocumentsTheDiagnosticFlags() {
         XCTAssertTrue(AppVersion.helpMessage.contains("--setup"))
         XCTAssertTrue(AppVersion.helpMessage.contains("--print-tcc-path"))
+        XCTAssertTrue(AppVersion.helpMessage.contains("--store-auth-token"))
     }
 }

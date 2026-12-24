@@ -14,13 +14,14 @@ final class IDValidationTests: XCTestCase {
         var urls: [URL] = []
     }
 
-    private func makeManager(_ probe: Probe) -> ThingsManager {
+    private func makeManager(_ probe: Probe, token: String? = nil) -> ThingsManager {
         ThingsManager(
             runScript: { script in
                 probe.scripts.append(script)
                 throw ThingsError.scriptError("stand-in runner reached")
             },
-            openURL: { url in probe.urls.append(url) })
+            openURL: { url in probe.urls.append(url) },
+            token: token)
     }
 
     private func assertRejected(
@@ -91,16 +92,14 @@ final class IDValidationTests: XCTestCase {
     // spectra-scenario: script-text / Checklist text and the token go into a URL / a token with an ampersand
     func testTheTokenIsPercentEncoded() async throws {
         let probe = Probe()
-        let manager = makeManager(probe)
-        await manager.setAuthToken("a&b=c+d")
+        let manager = makeManager(probe, token: "a&b=c+d")
         try await manager.addChecklistItems(todoId: Self.goodID, items: ["a"])
         XCTAssertTrue(try XCTUnwrap(probe.urls.first).absoluteString.hasSuffix("&auth-token=a%26b%3Dc%2Bd"))
     }
 
     func testAuthTokenCannotAddURLParameters() async throws {
         let probe = Probe()
-        let manager = makeManager(probe)
-        await manager.setAuthToken("tok&completed=true#x")
+        let manager = makeManager(probe, token: "tok&completed=true#x")
         try await manager.addChecklistItems(todoId: Self.goodID, items: ["a"])
         let items = URLComponents(url: try XCTUnwrap(probe.urls.first), resolvingAgainstBaseURL: false)?.queryItems ?? []
         XCTAssertFalse(items.contains { $0.name == "completed" }, "token text became a URL parameter")

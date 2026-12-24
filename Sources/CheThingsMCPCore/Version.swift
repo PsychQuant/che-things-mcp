@@ -34,6 +34,8 @@ public enum AppVersion {
                                Terminal.app with Things 3 open.
             --print-tcc-path   Print this binary's path, bundle identifier and the Automation
                                status for Things 3. Never shows a dialog.
+            --store-auth-token Ask for the Things 3 auth token, or read it from standard input,
+                               and store it in the keychain, in place of an older one.
 
         DESCRIPTION:
             This MCP server provides 47 tools for managing Things 3:
@@ -45,7 +47,11 @@ public enum AppVersion {
             - UI control (show, quick entry)
 
         INSTALLATION:
-            claude mcp add --scope user che-things-mcp -- ~/bin/CheThingsMCP
+            Claude Code, with updates:
+              /plugin marketplace add PsychQuant/psychquant-claude-plugins
+              /plugin install che-things-mcp@psychquant-claude-plugins
+            This binary alone, which then never updates itself:
+              claude mcp add --scope user che-things-mcp -- ~/bin/CheThingsMCP
 
         REQUIREMENTS:
             - macOS 13.0+
@@ -54,7 +60,7 @@ public enum AppVersion {
               (System Settings > Privacy & Security > Automation). If a tool call fails with
               "Not authorized to send Apple events", run `CheThingsMCP --setup` once.
 
-        For more information: https://github.com/kiki830621/che-things-mcp
+        For more information: https://github.com/PsychQuant/che-things-mcp
         """
     }
 }

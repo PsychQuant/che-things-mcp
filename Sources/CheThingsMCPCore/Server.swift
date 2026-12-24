@@ -884,7 +884,7 @@ public class CheThingsMCPServer {
 
             Tool(
                 name: "set_auth_token",
-                description: "Set the Things3 auth token at runtime. Required for URL Scheme operations (like checklist management). Get your token from Things3 → Settings → General → Enable Things URLs → Manage.",
+                description: "Store the Things3 auth token in the macOS keychain, where it stays after a restart. Works only while no token is set: it never replaces one, the user does that outside this server (the error says how). Required for URL Scheme operations (like checklist management). Get your token from Things3 → Settings → General → Enable Things URLs → Manage.",
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([
@@ -899,7 +899,7 @@ public class CheThingsMCPServer {
             ),
             Tool(
                 name: "check_auth_status",
-                description: "Check if Things3 auth token is configured. Returns whether a token is set (via environment variable or runtime).",
+                description: "Check if Things3 auth token is configured. Returns whether a token is set and where it comes from (source: environment, keychain, none, or unknown when the keychain cannot be read), never the token itself.",
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([:])
@@ -1963,21 +1963,42 @@ public class CheThingsMCPServer {
             throw ThingsError.invalidParameter("token is required")
         }
 
-        await thingsManager.setAuthToken(token)
+        try await thingsManager.setAuthToken(token)
         return """
         {
           "success": true,
-          "message": "Auth token has been set"
+          "message": "Auth token has been stored in the keychain"
         }
         """
     }
 
     private func handleCheckAuthStatus() async throws -> String {
-        let hasToken = await thingsManager.hasAuthToken()
+        let source: String, message: String
+        do {
+            switch try await thingsManager.authTokenSource() {
+            case .environment?:
+                (source, message) = ("environment", """
+                Auth token is set by the environment variable \(AuthTokens.variable), where this server is configured
+                """)
+            case .keychain?:
+                (source, message) = ("keychain", """
+                Auth token is stored in the keychain. The user can replace it with this command in a terminal, \
+                which asks for the new token: \(AuthTokens.storeCommand)
+                """)
+            case nil:
+                (source, message) = ("none", """
+                No auth token is set. The user can store it with this command in a terminal, which asks for \
+                the token: \(AuthTokens.storeCommand)
+                """)
+            }
+        } catch {
+            (source, message) = ("unknown", error.localizedDescription)
+        }
         return """
         {
-          "configured": \(hasToken),
-          "message": "\(hasToken ? "Auth token is configured" : "No auth token configured. Set via THINGS3_AUTH_TOKEN environment variable or use set_auth_token tool.")"
+          "configured": \(source == "environment" || source == "keychain"),
+          "source": "\(source)",
+          "message": \(try jsonText(message))
         }
         """
     }

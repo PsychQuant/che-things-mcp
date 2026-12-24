@@ -183,7 +183,7 @@ public actor ThingsManager {
 
     // MARK: - Auth Token
 
-    private var authToken: String?
+    private let authTokens: AuthTokens
 
     /// Runs AppleScript source and opens `things:///` URLs. Replaced in tests so that no script
     /// or URL reaches Things.
@@ -192,25 +192,28 @@ public actor ThingsManager {
 
     public init() {
         self.init(runScript: { try await AppleScriptRunner.run($0) },
-                  openURL: { url in NSWorkspace.shared.open(url) })
+                  openURL: { url in NSWorkspace.shared.open(url) },
+                  authTokens: AuthTokens(environment: ProcessInfo.processInfo.environment,
+                                         item: KeychainAuthTokenItem(dialogs: false)))
     }
 
+    /// `authTokens` has no default: a test that forgot it would read the keychain of whoever runs it.
     init(runScript: @escaping @Sendable (String) async throws -> String,
-         openURL: @escaping @Sendable (URL) -> Void) {
+         openURL: @escaping @Sendable (URL) -> Void,
+         authTokens: AuthTokens) {
         self.runScript = runScript
         self.openURL = openURL
-        // Read auth token from environment variable
-        self.authToken = ProcessInfo.processInfo.environment["THINGS3_AUTH_TOKEN"]
+        self.authTokens = authTokens
     }
 
-    /// Set the auth token at runtime
-    public func setAuthToken(_ token: String?) {
-        self.authToken = token
+    /// Stores the auth token when there is none yet; never replaces one (issue 15).
+    public func setAuthToken(_ token: String) throws {
+        try authTokens.setFirst(token)
     }
 
-    /// Check if auth token is configured
-    public func hasAuthToken() -> Bool {
-        return authToken != nil && !authToken!.isEmpty
+    /// Where the auth token comes from, or nil when there is none.
+    public func authTokenSource() throws -> AuthTokens.Source? {
+        try authTokens.current()?.source
     }
 
     // MARK: - Localization Helpers
@@ -1643,7 +1646,7 @@ public actor ThingsManager {
         var urlString = "things:///update?id=\(todoId)&append-checklist-items=\(encodedItems)"
 
         // Add auth token if configured
-        if let token = authToken, !token.isEmpty {
+        if let token = try authTokens.current()?.token {
             // Encoded like every other query value: a token must not add URL parameters (issue 9).
             guard let encodedToken = token.addingPercentEncoding(withAllowedCharacters: Self.urlQueryValueAllowed) else {
                 throw ThingsError.urlSchemeError("Failed to encode the auth token")
@@ -1670,7 +1673,7 @@ public actor ThingsManager {
         var urlString = "things:///update?id=\(todoId)&checklist-items=\(encodedItems)"
 
         // Add auth token if configured
-        if let token = authToken, !token.isEmpty {
+        if let token = try authTokens.current()?.token {
             // Encoded like every other query value: a token must not add URL parameters (issue 9).
             guard let encodedToken = token.addingPercentEncoding(withAllowedCharacters: Self.urlQueryValueAllowed) else {
                 throw ThingsError.urlSchemeError("Failed to encode the auth token")

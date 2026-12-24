@@ -1,6 +1,6 @@
 # Privacy Policy for che-things-mcp
 
-**Last Updated: January 14, 2026**
+**Last Updated: December 25, 2026**
 
 ## Overview
 
@@ -20,7 +20,7 @@ This extension accesses the following data on your Mac:
 ### Local Processing Only
 - **All data processing occurs locally** on your Mac
 - **No data is transmitted** to Anthropic, the developer, or any third-party servers
-- **No data is stored** by this extension beyond the current session
+- **No task or project data is stored** by this extension beyond the current session
 
 ### How Data Flows
 1. Claude sends a request to the local MCP server (e.g., "get today's tasks")
@@ -43,6 +43,7 @@ You can manage these permissions in **System Settings → Privacy & Security →
 - This extension **does not store any task or project data**
 - All operations are performed in real-time through AppleScript
 - No logs, caches, or copies of your data are created by this extension
+- Your Things 3 auth token, which some checklist operations need, is stored in the macOS keychain when you or Claude ask for it (service `com.checheng.CheThingsMCP`, account `THINGS3_AUTH_TOKEN`). It is only used for local URL Scheme calls. A token that you give to Claude for the tool `set_auth_token` is part of the conversation; one that you give to `CheThingsMCP --store-auth-token` in a terminal is not. To delete it, delete the item in Keychain Access
 
 ## Third-Party Services
 
@@ -63,7 +64,7 @@ This extension only accesses task data stored locally in Things 3 on your Mac.
 ## Open Source
 
 This extension is open source. You can review the complete source code at:
-https://github.com/kiki830621/che-things-mcp
+https://github.com/PsychQuant/che-things-mcp
 
 ## Platform & Software Requirements
 
@@ -73,7 +74,7 @@ https://github.com/kiki830621/che-things-mcp
 ## Contact
 
 For privacy concerns or questions, please:
-- Open an issue on [GitHub](https://github.com/kiki830621/che-things-mcp/issues)
+- Open an issue on [GitHub](https://github.com/PsychQuant/che-things-mcp/issues)
 - Contact the developer: [@kiki830621](https://github.com/kiki830621)
 
 ## Changes to This Policy
