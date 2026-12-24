@@ -8,12 +8,12 @@ Makes an explicit `due_date` or `when` mean the same day on every Mac, whatever 
 
 ### Requirement: AppleScript gets a date as numbers
 
-The system SHALL build an explicit date in AppleScript from its year, month and day, with the time set to midnight, and SHALL NOT pass date text to AppleScript. It SHALL set the day to 1 before the year and the month, so that a short month does not roll over when today is the 31st.
+The system SHALL build an explicit date in AppleScript from its year, month and day, with the time set to midnight, and SHALL NOT pass date text to AppleScript. Where the clocks of the time zone skip midnight on that day, the time SHALL be a later hour of the same day. It SHALL set the day to 1 before the year and the month, so that a short month does not roll over when today is the 31st.
 
 #### Scenario: A to-do gets an explicit date
 
 - **WHEN** `add_todo`, `update_todo` or `add_project` receives an explicit date
-- **THEN** the script sets day 1, year, month, day and time 0 on a date value, and uses that value for the due date or the schedule
+- **THEN** the script sets noon, day 1, year, month, day and time 0 on a date value, in this order, and uses that value for the due date or the schedule
 
 ##### Example: the script for 2027-04-12
 
@@ -21,10 +21,26 @@ The system SHALL build an explicit date in AppleScript from its year, month and 
 - **WHEN** a to-do is updated with `due_date` `2027-04-12` and `when` `2027-04-05`
 - **THEN** the script sets the year 2027, the month 4 and the days 12 and 5 as numbers, and contains no `date "`
 
+#### Scenario: Clocks skip midnight on the day
+
+- **WHEN** the time zone of the Mac has no midnight on the day, because clocks go forward at that hour
+- **THEN** the date value is on that day, not on the day before
+
+##### Example: six time zones
+
+| Time zone | Day |
+| --------- | --- |
+| America/Santiago | 2027-09-05 |
+| America/Havana | 2026-03-08 |
+| Atlantic/Azores | 2027-03-28 |
+| Asia/Beirut | 2027-03-28 |
+| Africa/Cairo | 2027-04-30 |
+| America/Asuncion | 2017-10-01 |
+
 ---
 ### Requirement: A date in digits has one reading everywhere
 
-The system SHALL read a date that is written with digits by the order of its parts and never by the region. Year first is year, month, day. Dots with the year last are day, month, year. Slashes or dashes with the year last SHALL be accepted only when one reading is a real date or both readings are the same day. After a year-first date without spaces, a time SHALL be ignored when it is written as H:MM or H:MM:SS, with or without a fraction, and followed by nothing or by one of AM, PM and a zone (`Z`, `+HH:MM` or `+HHMM`); the day is the written one, whatever the zone. The system SHALL refuse any other form, any other text around the date, a day that does not exist, and a year outside 1900 to 2200.
+The system SHALL read a date that is written with digits by the order of its parts and never by the region. Year first is year, month, day. Dots with the year last are day, month, year. Slashes or dashes with the year last SHALL be accepted only when one reading is a real date or both readings are the same day. After a year-first date without spaces, a time SHALL be ignored when it is written as H:MM or H:MM:SS, with or without a fraction, and followed by nothing or by one of AM, PM and a zone (`Z`, `+HH:MM` or `+HHMM`); the day is the written one, whatever the zone. The system SHALL refuse any other form, apart from the one the read tools return, any other text around the date, a day that does not exist, and a year outside 1900 to 2200.
 
 #### Scenario: Digits in different forms
 
@@ -98,7 +114,7 @@ When the text of `due_date` or `when` has none of the accepted forms, the system
 ---
 ### Requirement: A date in words is read whole or refused
 
-The system SHALL accept these forms in words, and no others: an English month name (whole, its first three letters, or `Sept`) with a day, also written as `12th`, and a four-digit year, in either order, or with the day as `12.` before the month, with or without a weekday; `today`; `tomorrow`; `in N days` and `in N weeks`. Every word and number of the text SHALL belong to the form. The system SHALL refuse a day that does not exist and a weekday that is not the weekday of the date.
+Apart from the form the read tools return, the system SHALL accept these forms in words, and no others: an English month name (whole, its first three letters, or `Sept`) with a day, also written as `12th`, and a four-digit year, in either order, or with the day as `12.` before the month, with or without a weekday; `today`; `tomorrow`; `in N days` and `in N weeks`. Every word and number of the text SHALL belong to the form. The system SHALL refuse a day that does not exist and a weekday that is not the weekday of the date.
 
 #### Scenario: Words in and outside the list
 
@@ -135,7 +151,7 @@ The system SHALL accept these forms in words, and no others: an English month na
 ---
 ### Requirement: The form the read tools return is accepted
 
-The system SHALL accept a date in the full form of the region of the Mac, with the time as the read tools return it or without a time, and in its long form. The text SHALL be exactly what macOS writes for the day it is read as, apart from the kind of its spaces.
+The read tools return a date in the full form of the region of the Mac, with the time. The system SHALL accept a date in this form when the region has its usual calendar. The text SHALL be exactly what macOS writes for the day it is read as, apart from the kind of its spaces. The system SHALL refuse the other forms that macOS writes in the region, unless they are among the forms in digits or in words above. When another calendar is chosen for the Mac, the system SHALL read the text as the day it was written for or refuse it, and SHALL refuse it when the calendar names a year by its place in a cycle of 60.
 
 #### Scenario: A date is read and sent back
 
@@ -144,6 +160,33 @@ The system SHALL accept a date in the full form of the region of the Mac, with t
 
 ##### Example: every region macOS knows
 
-- **GIVEN** the full form with the time and without it, written for three days in each region that macOS lists, as macOS writes it, with ordinary spaces, and with no-break spaces
+- **GIVEN** the full form with the time, written for three days in each region that macOS lists, as macOS writes it, with ordinary spaces, and with no-break spaces
 - **WHEN** each text is read with that region
 - **THEN** each is read as the day it was written for
+
+#### Scenario: A date is written in another way than the read tools write it
+
+- **WHEN** a date in the language of the region has no time, is in the long form, or holds anything else
+- **THEN** it is refused
+
+##### Example: a German Mac
+
+| Input | Read as |
+| ----- | ------- |
+| Montag, 12. April 2027 um 00:00:00 | 2027, 4, 12 |
+| Montag, 12. April 2027 | refused |
+| 12. März 2027 | refused |
+| 12. Mai 28 | refused |
+| Dienstag, 12. April 2027 um 00:00:00 | refused |
+| Montag, 12. April 2027 um 00:00:00 oder später | refused |
+
+#### Scenario: Another calendar is chosen for the Mac
+
+- **WHEN** a date is written in a calendar that is not the usual one of the region
+- **THEN** it is read as the day it was written for, or refused
+
+##### Example: every calendar macOS knows
+
+- **GIVEN** the full form with the time and without it, and the long form, written for days from 1901 to 2199 in each calendar of macOS in four regions
+- **WHEN** each text is read with that calendar
+- **THEN** none is read as another day, and each text of the Chinese, Korean and Vietnamese lunar calendars is refused
