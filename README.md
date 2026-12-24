@@ -334,7 +334,7 @@ When creating or updating tasks:
 - `evening` - Schedule for this evening
 - `anytime` - Available anytime (clears scheduling)
 - `someday` - Defer indefinitely
-- A date as `YYYY-MM-DD` (e.g., `2024-12-25`) - Schedule for specific date. Due dates use the same form. A date that could mean two days, such as `04/12/2027`, is refused
+- A date as `YYYY-MM-DD` (e.g., `2024-12-25`) - Schedule for specific date. Due dates use the same form. A date that could mean two days, such as `04/12/2027`, `April 12` without a year or `next friday`, is refused
 
 ---
 

@@ -22,6 +22,8 @@ final class AppleScriptDateTests: XCTestCase {
         let cases: [(String, String?)] = [
             ("2027-04-12", "2027-4-12"), ("2027/4/2", "2027-4-2"), ("2027.04.12", "2027-4-12"),
             ("20270412", "2027-4-12"), ("2027-04-12T23:00:00Z", "2027-4-12"), ("2027-04-12 00:30", "2027-4-12"),
+            ("20270412 15:00", "2027-4-12"), ("2027-04-12 3:00 PM", "2027-4-12"), ("2027-04-12T23:00:00.5+08:00", "2027-4-12"),
+            ("2027. 4. 12.", "2027-4-12"), ("12. 04. 2027.", "2027-4-12"),
             ("2027年4月12日", "2027-4-12"), ("２０２７－０４－１２", "2027-4-12"),
             ("12.04.2027", "2027-4-12"), ("12. 4. 2027", "2027-4-12"),
             ("13/04/2027", "2027-4-13"), ("04/13/2027", "2027-4-13"), ("04/04/2027", "2027-4-4"),
@@ -30,6 +32,8 @@ final class AppleScriptDateTests: XCTestCase {
             ("2027-02-30", nil), ("2027-02-29", nil), ("2027-13-45", nil), ("30/02/2027", nil), ("04.13.2027", nil),
             ("0027-04-12", nil), ("2570-04-12", nil), ("2027", nil), ("04 12 2027", nil),
             ("2027-04-12 to 2027-04-15", nil), ("Monday, 12/04/2027", nil), ("2027-02-30 or so", nil),
+            ("2027-04-12 10:00 to 2027-04-15", nil), ("2027-04-12 10:00 or 2027-05-01 10:00", nil), ("2027-04-12 99:99", nil),
+            ("2027-04-12 3pm", nil), ("20270412T150000", nil), ("202704-12", nil),
         ]
         for region in Self.regions {
             for zone in Self.zones {
@@ -41,47 +45,61 @@ final class AppleScriptDateTests: XCTestCase {
         }
     }
 
-    // spectra-scenario: explicit-dates / Words with and without numbers / forms in words
-    func testWordsKeepTheNumbersThatWereWritten() {
+    // spectra-scenario: explicit-dates / Words in and outside the list / forms in words
+    func testWordsAreReadWholeOrRefused() {
         let cases: [(String, String?)] = [
             ("12. April 2027", "2027-4-12"), ("April 12, 2027", "2027-4-12"), ("Apr 12 2027", "2027-4-12"),
-            ("Monday, April 12, 2027", "2027-4-12"), ("April 12th, 2027 at 17:00", "2027-4-12"),
-            ("February 30, 2027", nil), ("Feb 30", nil), ("2月30日", nil), ("April 12 and April 20", nil),
-            ("April 12 to April 15", nil), ("soonish", nil), ("", nil), (#"x" & y"#, nil),
+            ("12th apr. 2027", "2027-4-12"), ("Monday, April 12, 2027", "2027-4-12"), ("Mon 12 April 2027", "2027-4-12"),
+            ("today", "2026-12-24"), ("Tomorrow", "2026-12-25"), ("in 3 days", "2026-12-27"), ("in 1 day", "2026-12-25"),
+            ("in 2 weeks", "2027-1-7"),
+            // a day that does not exist, or that contradicts itself
+            ("February 30, 2027", nil), ("二月三十日", nil), ("2027年二月三十日", nil), ("四月三十一日", nil),
+            ("Monday, April 13, 2027", nil),
+            // no year
+            ("April 12", nil), ("12 April", nil), ("4月12日", nil), ("Feb 30", nil), ("April 12, 28", nil), ("12. Mai 28", nil),
+            // more than one day, or words that are not understood
+            ("April 12 or 13, 2027", nil), ("12 or 13 April 2027", nil), ("April 12 to April 15", nil), ("April 12 last year", nil),
+            ("四月十二日或十三日", nil), ("去年四月十二日", nil), ("April 12 twenty twenty-eight", nil),
+            ("next friday", nil), ("Friday after next", nil), ("tomorrow week", nil), ("not tomorrow", nil), ("5pm", nil),
+            ("in 3 days or 4", nil), ("soonish", nil), ("", nil), (#"x" & y"#, nil),
         ]
         for region in Self.regions {
             for (input, expected) in cases {
-                let date = AppleScriptDate.parse(input, locale: Locale(identifier: region))
+                let date = AppleScriptDate.parse(input, now: Self.now, timeZone: TimeZone(identifier: "UTC")!, locale: Locale(identifier: region))
                 XCTAssertEqual(text(date), expected, "\(input), \(region)")
             }
         }
-        // The form in which the read tools return a date can be sent back.
-        for (input, region) in [("Monday, April 12, 2027 at 12:00:00\u{202F}AM", "en_US"), ("Monday, 12. April 2027 at 00:00:00", "en_DE"),
-                                ("2027年4月12日 星期一 凌晨12:00:00", "zh_TW"), ("Monday, 12 April 2027 at 00:00:00", "en_GB")] {
-            XCTAssertEqual(text(AppleScriptDate.parse(input, locale: Locale(identifier: region))), "2027-4-12", input)
-        }
-        // A month name that only the region of the user knows.
-        XCTAssertEqual(text(AppleScriptDate.parse("12. März 2027", locale: Locale(identifier: "de_DE"))), "2027-3-12")
-    }
-
-    /// On 31 January, 30 days later is 2 March, which is also what 30 February rolls over to.
-    func testADayThatDoesNotExistIsNotReadAsAnOffset() {
-        let now = Date(timeIntervalSince1970: 1_801_396_800)  // 31 January 2027, noon UTC
-        for input in ["Feb 30", "30 February", "2月30日"] {
-            XCTAssertNil(AppleScriptDate.parse(input, now: now, timeZone: TimeZone(identifier: "UTC")!), input)
-        }
-    }
-
-    func testRelativeDaysCountFromToday() throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
-        for (input, days) in [("today", 0), ("Tomorrow", 1), ("tomorrow at 17:00", 1), ("in 3 days", 3), ("in 2 weeks", 14)] {
-            let target = try XCTUnwrap(calendar.date(byAdding: .day, value: days, to: Date()))
-            let parts = calendar.dateComponents([.year, .month, .day], from: target)
-            XCTAssertEqual(text(AppleScriptDate.parse(input)), "\(parts.year!)-\(parts.month!)-\(parts.day!)", input)
-        }
-        XCTAssertEqual(text(AppleScriptDate.parse("tomorrow", now: Self.now, timeZone: TimeZone(identifier: "UTC")!)), "2026-12-25")
         XCTAssertEqual(text(AppleScriptDate.parse("today", now: Self.now, timeZone: TimeZone(identifier: "Pacific/Kiritimati")!)), "2026-12-25")
+    }
+
+    // spectra-scenario: explicit-dates / A date is read and sent back / every region macOS knows
+    func testTheFormTheReadToolsReturnCanBeSentBackInEveryRegion() throws {
+        // AppleScript writes `date as string` as the full date and the medium time of the region.
+        let zone = TimeZone(identifier: "Asia/Taipei")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let formatter = DateFormatter()
+        formatter.timeZone = zone
+        for parts in [[2027, 4, 12], [2028, 2, 29], [2027, 12, 31]] {
+            let day = try XCTUnwrap(calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])))
+            for region in Locale.availableIdentifiers {
+                formatter.locale = Locale(identifier: region)
+                for (date, time) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none)] {
+                    formatter.dateStyle = date
+                    formatter.timeStyle = time
+                    let input = formatter.string(from: day)
+                    XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: formatter.locale)),
+                                   parts.map(String.init).joined(separator: "-"), "\(input), \(region)")
+                }
+            }
+        }
+        let german = Locale(identifier: "de_DE")
+        XCTAssertEqual(text(AppleScriptDate.parse("12. März 2027", locale: german)), "2027-3-12")
+        for input in ["Dienstag, 12. April 2027", "30. Februar 2027", "Montag, 12. April 2027 um 00:00:00 oder später"] {
+            XCTAssertNil(AppleScriptDate.parse(input, locale: german), input)
+        }
+        // A copy that lost the narrow space before AM.
+        XCTAssertEqual(text(AppleScriptDate.parse("Monday, April 12, 2027 at 12:00:00 AM", locale: Locale(identifier: "en_US"))), "2027-4-12")
     }
 
     /// AppleScript itself builds the day from the statements. They address no application.
@@ -135,9 +153,65 @@ final class AppleScriptDateTests: XCTestCase {
         }
     }
 
+    // spectra-scenario: explicit-dates / Words in and outside the list / 4000 random texts
+    /// Whatever pieces are put together, `update_todo` either sets a day that accounts for every
+    /// word and number of the text, or refuses the text before any script runs.
+    func testRandomTextIsReadWholeOrRefused() async throws {
+        let seed: UInt64 = 7_2027
+        var random = SeededGenerator(seed: seed)
+        let months = ["january", "february", "march", "april", "may", "june", "july",
+                      "august", "september", "october", "november", "december"]
+        let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        let pieces = ["April", "Feb", "May", "Monday,", "Tue", "Friday", "2027", "2028", "12", "13", "30", "4", "02", "28", "2027-04-12", "12.04.2027",
+                      "13/04/2027", "20270412", "2月", "30日", "2027年4月12日", "二月", "三十日", "四月十二日", "二〇三〇年", "或", "or", "to", "and", "last year",
+                      "next", "in", "3", "days", "weeks", "today", "tomorrow", "10:00", "T10:00:00Z", "AM", "5pm", "th", ",", ".", "-", "/"]
+        var accepted = 0
+        for round in 0..<4000 {
+            // Half of the texts are a date with one piece more or less, so that some are accepted.
+            var parts = (0..<Int.random(in: 1...4, using: &random)).map { _ in pieces.randomElement(using: &random)! }
+            if round % 2 == 0 {
+                parts = [["April", "12,", "2027"], ["12", "April", "2027"], ["Monday,", "April", "12,", "2027"], ["2027-04-12"], ["in", "3", "days"]]
+                    .randomElement(using: &random)!
+                if Bool.random(using: &random) { parts.insert(pieces.randomElement(using: &random)!, at: Int.random(in: 0...parts.count, using: &random)) }
+                if Bool.random(using: &random) { parts.remove(at: Int.random(in: 0..<parts.count, using: &random)) }
+            }
+            let input = parts.joined(separator: Bool.random(using: &random) ? " " : "")
+            let context = "seed \(seed), round \(round): '\(input)'"
+            let (manager, recorder) = recording()
+            do { try await manager.updateTodo(id: "A1", dueDate: input) } catch {
+                XCTAssertEqual(recorder.scripts, [], context)
+                continue
+            }
+            accepted += 1
+            let script = try XCTUnwrap(recorder.scripts.first, context)
+            func number(_ part: String) throws -> Int {
+                let line = try XCTUnwrap(script.components(separatedBy: "\n").last { $0.hasPrefix("set \(part) of dueDateValue to ") }, context)
+                return try XCTUnwrap(Int(line.components(separatedBy: " ").last!), context)
+            }
+            let (year, month, day) = (try number("year"), try number("month"), try number("day"))
+            let lower = input.lowercased()
+            if lower.wholeMatch(of: #/today|tomorrow|in\s+[0-9]+\s+(day|week)s?/#) != nil { continue }
+            // Take the time away; what is left must be this day and nothing else.
+            let bare = lower.replacing(#/[t\s][0-9]{1,2}:[0-9]{2}(:[0-9]{2})?\s*(z|[ap]m)?$/#, with: "")
+            let words = bare.matches(of: #/\p{L}+/#).map { String($0.output) }
+            let date = try XCTUnwrap(Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day, hour: 12)), context)
+            let weekday = weekdays[Calendar(identifier: .gregorian).component(.weekday, from: date) - 1]
+            let named = words.filter { months[month - 1] == $0 || months[month - 1].prefix(3) == $0 }.count
+            XCTAssertTrue(words.allSatisfy { word in
+                [months[month - 1], weekday].contains { $0 == word || $0.prefix(3) == word } || ["th", "年", "月", "日"].contains(word)
+            }, "\(context) became \(year)-\(month)-\(day)")
+            var numbers = bare.matches(of: #/[0-9]+/#).map { String($0.output) }
+            if let whole = numbers.first, whole.count == 8 { numbers = [String(whole.prefix(4)), String(whole.dropFirst(4).prefix(2)), String(whole.suffix(2))] }
+            XCTAssertEqual(numbers.compactMap(Int.init).sorted(), (named > 0 ? [year, day] : [year, month, day]).sorted(),
+                           "\(context) became \(year)-\(month)-\(day)")
+        }
+        XCTAssertGreaterThan(accepted, 300, "the random texts hardly ever hold a date")
+    }
+
+    // spectra-scenario: explicit-dates / A keyword is written loosely / spaces and capitals
     func testKeywordsStillSchedule() async throws {
         let (manager, recorder) = recording()
-        for when in ["today", "evening", "Tomorrow", "anytime", "someday"] {
+        for when in ["today", "evening", "Tomorrow", " anytime ", "someday"] {
             try await manager.updateTodo(id: "A1", when: when)
         }
         let expected = ["schedule targetTodo for (current date)", "schedule targetTodo for (current date)",
