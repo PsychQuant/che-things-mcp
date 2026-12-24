@@ -80,15 +80,15 @@ struct AppleScriptDate: Equatable {
 
     /// Dates in digits, read by the order of the parts and never by region.
     private static func inDigits(_ text: String) -> AppleScriptDate? {
-        // 2027-04-12, 2027/4/12, 2027.4.12, 20270412, each also with a time after it (which says nothing about the day)
+        // 2027-04-12, 2027/4/12, 2027.4.12, 20270412, 2027年4月12日, each also with a time after it (which says nothing about the day)
         let date = text.replacing(
-            #/^([0-9]{4}[-/.]?[0-9]{1,2}[-/.]?[0-9]{1,2})(?:T|\s+)(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:\s*(?:[AP]M|Z|[+-][0-9]{2}:?[0-9]{2}))?$/#
+            #/^([0-9]{4}(?:[-/.]?[0-9]{1,2}[-/.]?[0-9]{1,2}|年[0-9]{1,2}月[0-9]{1,2}[日号號]))(?:T|\s+)(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9](?:[.,][0-9]+)?)?(?:\s*(?:[AP]M|Z|[+-][0-9]{2}:?[0-9]{2}))?$/#
                 .ignoresCase(), with: { String($0.1) })
         if let m = date.wholeMatch(of: #/([0-9]{4})([-/.])([0-9]{1,2})\2([0-9]{1,2})/#) {
             return AppleScriptDate(year: Int(m.1), month: Int(m.3), day: Int(m.4))
         }
         if let m = date.wholeMatch(of: #/([0-9]{4})([0-9]{2})([0-9]{2})/#)
-            ?? text.wholeMatch(of: #/([0-9]{4})\s*年\s*([0-9]{1,2})\s*月\s*([0-9]{1,2})\s*[日号號]/#)
+            ?? date.wholeMatch(of: #/([0-9]{4})\s*年\s*([0-9]{1,2})\s*月\s*([0-9]{1,2})\s*[日号號]/#)
             ?? text.wholeMatch(of: #/([0-9]{4})\s*\.\s*([0-9]{1,2})\s*\.\s*([0-9]{1,2})\s*\.?/#) {
             return AppleScriptDate(year: Int(m.1), month: Int(m.2), day: Int(m.3))
         }
