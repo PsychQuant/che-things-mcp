@@ -2,7 +2,7 @@
 
 ### Requirement: Script output is read by its field count
 
-The scripts that read items from Things 3 SHALL return a list of records, each a list of texts, and SHALL NOT join the values themselves. The system SHALL take each value out of that result, replace every U+001F and U+001E in it by a space, whatever Unicode scalar follows it, and read any other text as it is. A name, a note or a tag SHALL NOT be able to hide a record, to add one or to move a field. When a value is not text, or a record does not have exactly the fields of its kind, the call SHALL fail with an error; the system SHALL NOT leave the record out without a word.
+The scripts that read items from Things 3 SHALL return a list of records, each a list of texts, so that no character in a text marks where a field or a record ends. The system SHALL take each value out of that result, replace every U+001F and U+001E in it by a space, whatever Unicode scalar follows it, and read any other text as it is. A name, a note or a tag SHALL NOT be able to hide a record, to add one or to move a field. When a value is not text, or a record does not have exactly the fields of its kind, the call SHALL fail with an error; the system SHALL NOT leave the record out without a word.
 
 #### Scenario: A text in Things 3 holds a separator
 
