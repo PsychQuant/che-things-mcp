@@ -38,6 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | `get_todos_in_area` | 2.0 s | 0.1 s |
   | `get_projects_in_area` | error | 0.2 s |
 
+  Measured on 20 October 2026. The scripts have changed since then, and `get_todos_in_area` now also reads the ids of all projects (#16); the numbers were not measured again.
+
   `get_selected_todos` still reads item by item, now from one reading of the selection, so that a click during the call cannot mix two to-dos.
 
   For `search_todos` the cost was the `to dos whose status is open` query, which costs 6–11 s per evaluation and was evaluated about ten times; it is now evaluated once. Results are the same as before, except that a to-do with several tags may list them in a different order.
