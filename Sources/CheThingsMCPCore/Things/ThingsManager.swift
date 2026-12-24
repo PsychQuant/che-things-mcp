@@ -1243,7 +1243,8 @@ public actor ThingsManager {
     /// clicks, so the bulk reads `todosScript` uses would each see a possibly different selection
     /// and could pair one to-do's id with another's name; a bulk read on the snapshot list fails
     /// (-1728), so its items are read one at a time. Empty dates are tested for, not coerced
-    /// (issue 6).
+    /// (issue 6). The values are read before `as text`, because `(status of t) as text` can ask Things 3
+    /// itself for the text.
     static let selectedTodosScript = """
     tell application "Things3"
         set output to {}
@@ -1266,7 +1267,8 @@ public actor ThingsManager {
             try
                 set areaStr to name of area of t
             end try
-            set end of output to {(id of t) as text, (name of t) as text, (notes of t) as text, (status of t) as text, (tag names of t) as text, dueStr as text, schedStr as text, compStr as text, projStr as text, areaStr as text}
+            set v to {id of t, name of t, notes of t, status of t, tag names of t}
+            set end of output to {(item 1 of v) as text, (item 2 of v) as text, (item 3 of v) as text, (item 4 of v) as text, (item 5 of v) as text, dueStr as text, schedStr as text, compStr as text, projStr as text, areaStr as text}
         end repeat
         return output
     end tell

@@ -8,7 +8,7 @@ Keeps text that a tool receives from being read as part of an AppleScript progra
 
 ### Requirement: Text stays inside its string literal
 
-The system SHALL write text from tool arguments into AppleScript only inside string literals, with every quote and backslash escaped, whatever Unicode scalar follows it. AppleScript SHALL read the literal as the text that was given, with two exceptions. U+001F and U+001E, which separate the fields and records of script output, SHALL be replaced by spaces. A U+FEFF that is the first character of the text is left out by AppleScript.
+The system SHALL write text from tool arguments into AppleScript only inside string literals, with every quote and backslash escaped, whatever Unicode scalar follows it. AppleScript SHALL read the literal as the text that was given, with two exceptions. U+001F and U+001E, which the system puts between the fields and records that it reads from a script, SHALL be replaced by spaces. A U+FEFF that is the first character of the text is left out by AppleScript.
 
 #### Scenario: Text with characters that AppleScript reads
 

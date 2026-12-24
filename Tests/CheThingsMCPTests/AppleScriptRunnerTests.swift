@@ -72,7 +72,7 @@ final class AppleScriptRunnerTests: XCTestCase {
 
     // spectra-scenario: script-text / A text in Things 3 holds a separator / a separator with a combining accent
     func testASeparatorThatACombiningCharacterFollowsIsReplacedToo() async throws {
-        // AppleScript and Swift both take the two for one character; the parsers do not.
+        // AppleScript takes the two for one character, so its text item delimiters would not find the separator.
         for mark in ["\u{301}", "\u{FE0F}", "\u{200D}", "\u{20E3}", "\u{1F3FB}"] {
             let tags = try await readTags("a\u{1F}\(mark)b\u{1E}\(mark)c", "\(mark)d")
             XCTAssertEqual(tags.map { Array($0.name.unicodeScalars) },
@@ -89,7 +89,8 @@ final class AppleScriptRunnerTests: XCTestCase {
 
     // spectra-scenario: script-text / A record cannot be read / a value that is not text
     func testAValueThatIsNotTextFailsTheCall() async {
-        for script in [#"return {{"T1", missing value, ""}}"#, #"return {{"T1", {"a"}, ""}}"#, #"return {{"T1", "a", ""}, "b"}"#] {
+        for script in [#"return {{"T1", missing value, ""}}"#, #"return {{"T1", {"a"}, ""}}"#, #"return {{"T1", "a", ""}, "b"}"#,
+                       #"return {"b", {"T1", "a", ""}}"#] {
             await assertThrows(script) { error in
                 guard case .scriptError = error else { return XCTFail("got \(error)") }
             }

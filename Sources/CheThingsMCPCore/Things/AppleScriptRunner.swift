@@ -62,10 +62,10 @@ enum AppleScriptRunner {
         return output(of: result)
     }
 
-    /// The result of a script as text. A list of records (each a list of texts) becomes the fields and
-    /// records that the parsers of `ThingsManager` read; any other result is its text, or "".
+    /// The result of a script as text. A list, which must hold records (each a list of texts), becomes the
+    /// fields and records that the parsers of `ThingsManager` read; any other result is its text, or "".
     private static func output(of result: NSAppleEventDescriptor) -> Result<String, ThingsError> {
-        guard result.atIndex(1)?.descriptorType == typeAEList else { return .success(result.stringValue ?? "") }
+        guard result.descriptorType == typeAEList else { return .success(result.stringValue ?? "") }
         var output = ""
         for record in items(of: result) {
             guard record.descriptorType == typeAEList else { return .failure(unreadable) }
