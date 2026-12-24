@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`get_projects_in_area` now works** (#6, #14). It used `projects of <area>`, which current Things rejects for every area (`-1728`). It now lists all projects in one read and keeps the ones in that area; a missing area is still an error. When that read leaves out a project that has an area, both project tools read the areas project by project, as before.
 
 ### Changed
-- **`get_todos_in_area` no longer lists the projects of the area** (#16). Things 3 counts a project as a to-do of its area, so the tool returned both; in one area 29 of 39 items were projects. Use `get_projects_in_area` for the projects. When the ids of the projects cannot be read, the call fails instead of returning projects as to-dos.
+- **`get_todos_in_area` no longer lists the projects of the area** (#16). Things 3 counts a project as a to-do of its area, so the tool returned both; over seven areas, 29 of the 39 items it returned were projects. Use `get_projects_in_area` for the projects. When the ids of the projects cannot be read, the call fails instead of returning projects as to-dos.
 
 ### Performance
 - **Five read tools read in bulk instead of one Apple Event per property per item** (#6). Measured over MCP on 441 open to-dos and 33 projects:

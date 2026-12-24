@@ -66,7 +66,7 @@
     { "name": "log_completed_now", "description": "Move completed items to Logbook immediately" },
     { "name": "get_selected_todos", "description": "Get currently selected to-dos" },
     { "name": "get_todos_in_project", "description": "Get all to-dos in a specific project" },
-    { "name": "get_todos_in_area", "description": "Get all to-dos in a specific area" },
+    { "name": "get_todos_in_area", "description": "Get all to-dos directly in a specific area, without its projects" },
     { "name": "get_projects_in_area", "description": "Get all projects in a specific area" },
     { "name": "create_todos_batch", "description": "Create multiple to-dos (project required per item, use \"\" if none)" },
     { "name": "complete_todos_batch", "description": "Mark multiple to-dos as completed in a single operation" },
