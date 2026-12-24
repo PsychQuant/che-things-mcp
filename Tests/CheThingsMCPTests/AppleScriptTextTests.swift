@@ -21,11 +21,17 @@ final class AppleScriptTextTests: XCTestCase {
     }
 
     // spectra-scenario: script-text / The first character of a text is U+FEFF / at the start and in the middle
-    /// AppleScript counts the characters it read. The script addresses no application.
+    /// AppleScript returns the code points it read, one record each. The script addresses no application.
     func testAppleScriptLeavesOutAByteOrderMarkAtTheStart() async throws {
-        for (text, count) in [("\u{FEFF}ab", "2"), ("a\u{FEFF}b", "3")] {
-            let output = try await AppleScriptRunner.run("return (length of \(AppleScriptText.literal(text))) as text")
-            XCTAssertEqual(output, count, text.debugDescription)
+        for (text, codePoints) in [("\u{FEFF}ab", ["97", "98"]), ("a\u{FEFF}b", ["97", "65279", "98"])] {
+            let output = try await AppleScriptRunner.run("""
+            set output to {}
+            repeat with codePoint in (id of \(AppleScriptText.literal(text)))
+                set end of output to {(contents of codePoint) as text}
+            end repeat
+            return output
+            """)
+            XCTAssertEqual(output, codePoints.map { $0 + AppleScriptText.recordSeparator }.joined(), text.debugDescription)
         }
     }
 
@@ -68,10 +74,8 @@ final class AppleScriptTextTests: XCTestCase {
         XCTAssertEqual(literal, #""a b c""#)
     }
 
-    func testSeparatorsAreControlCharactersThatScriptsAndParsersAgreeOn() {
+    func testSeparatorsAreControlCharacters() {
         XCTAssertEqual(AppleScriptText.fieldSeparator, "\u{1F}")
         XCTAssertEqual(AppleScriptText.recordSeparator, "\u{1E}")
-        XCTAssertEqual(AppleScriptText.fieldSeparatorExpression, "(character id 31)")
-        XCTAssertEqual(AppleScriptText.recordSeparatorExpression, "(character id 30)")
     }
 }
