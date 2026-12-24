@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 'idd-25-replies-are-json'. Update Purpose after archive.
+States what the text that a tool returns must be, apart from the items that the read tools list.
 
 ## Requirements
 

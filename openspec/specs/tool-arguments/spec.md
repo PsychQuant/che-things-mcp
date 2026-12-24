@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD - created by archiving change 'idd-20-argument-types'. Update Purpose after archive.
+Keeps an argument that a tool cannot use from being ignored without an error.
 
 ## Requirements
 
