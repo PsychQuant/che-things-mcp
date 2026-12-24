@@ -8,7 +8,7 @@ States what the text that a tool returns must be, apart from the items that the 
 
 ### Requirement: Replies that quote a name are valid JSON
 
-The replies of `move_todo`, `move_project` and `show_list` SHALL be valid JSON for every name, and their message SHALL hold the name as it was given.
+When `move_todo`, `move_project` or `show_list` succeeds, its reply SHALL be valid JSON for every name, and the message SHALL hold the name as it was given.
 
 #### Scenario: A name has characters that JSON escapes
 

@@ -8,7 +8,7 @@ Keeps an argument that a tool cannot use from being ignored without an error.
 
 ### Requirement: An argument of the wrong type is refused
 
-Before a tool runs, the system SHALL compare every argument that the tool defines with the type in the `inputSchema` of the tool, and the elements of lists and the fields of batch items with theirs. When a value has another type, the call SHALL fail with an error that names the place of the value, and no script SHALL run and no URL SHALL be opened. For a batch tool this SHALL hold for the whole call: one value of the wrong type refuses every item. A text that is a `data:` URL as a whole SHALL be refused too, because the MCP library hands it over as binary data. An argument that the tool does not define SHALL be ignored.
+Before a tool runs, the system SHALL compare every argument that the tool defines with the type in the `inputSchema` of the tool, and the elements of lists and the fields of batch items with theirs. When a value has another type, the call SHALL fail with an error that names the place of the value, and no script SHALL run and no URL SHALL be opened. For a batch tool this SHALL hold for the whole call: one value of the wrong type refuses every item. A text that the MCP library hands over as binary data SHALL be refused too: the library does this with most texts that begin with `data:` and have a comma. An argument that the tool does not define SHALL be ignored.
 
 #### Scenario: A value has another type than the schema
 
@@ -19,7 +19,7 @@ Before a tool runs, the system SHALL compare every argument that the tool define
 
 - **GIVEN** the calls in the table
 - **WHEN** each is made
-- **THEN** it fails with an error that starts with the text in the last column
+- **THEN** it fails with an error whose message starts with the text in the last column
 
 | Tool | Argument | Error starts with |
 | ---- | -------- | ----------------- |
@@ -36,21 +36,21 @@ Before a tool runs, the system SHALL compare every argument that the tool define
 - **WHEN** it is called
 - **THEN** it fails with an error that names `items[1].due_date`, and the first item is not created
 
-##### Example: a text that is a data URL
+##### Example: a text that the library takes for a data URL
 
-- **GIVEN** `update_todo` with `notes`: "data:text/plain,hello"
+- **GIVEN** `update_todo` with `notes`: "data:text/plain,hello" or "data: age, sex and income"
 - **WHEN** it is called
-- **THEN** it fails with an error that names `notes`
+- **THEN** it fails with an error that names `notes` and says to begin the text in another way
 
 ---
 ### Requirement: null counts as not given
 
-The value `null` for an argument, or for a field of a batch item, SHALL count as not given. In a list of texts it SHALL count as a value of the wrong type.
+The value `null` for an argument, or for a field of a batch item, SHALL count as not given. As an element of a list it SHALL count as a value of the wrong type.
 
 #### Scenario: An argument is null
 
 - **WHEN** a tool is called with `null` for an argument
-- **THEN** an optional argument has no effect, and a required one is reported as missing
+- **THEN** the call does what it does without that argument
 
 ##### Example: null for a due date and for a name
 

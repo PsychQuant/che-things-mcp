@@ -41,8 +41,8 @@ enum ToolArguments {
         case .bool: return "true or false"
         case .int, .double: return "a number"
         case .string: return "text"
-        // The MCP library decodes a text that is a data: URL as a whole to binary data.
-        case .data: return "a data: URL"
+        // The MCP library decodes a text to binary data when it takes it for a data: URL.
+        case .data: return "binary data (text that begins with \"data:\" and has a comma arrives as that; begin it in another way)"
         case .array: return "a list"
         case .object: return "an object"
         }

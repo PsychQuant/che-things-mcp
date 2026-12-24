@@ -91,10 +91,12 @@ final class ToolCallTests: XCTestCase {
         }
     }
 
-    // spectra-scenario: tool-arguments / A value has another type than the schema / a text that is a data URL
-    func testATextThatIsADataURLIsRefusedNotSkipped() async throws {
-        try await assertRefused("update_todo", #"{"id": "\#(Self.id)", "notes": "data:text/plain,hello"}"#,
-                                "notes must be text, not a data: URL")
+    // spectra-scenario: tool-arguments / A value has another type than the schema / a text that the library takes for a data URL
+    func testATextThatTheLibraryTakesForADataURLIsRefusedNotSkipped() async throws {
+        for notes in ["data:text/plain,hello", "data: age, sex and income"] {
+            try await assertRefused("update_todo", #"{"id": "\#(Self.id)", "notes": "\#(notes)"}"#,
+                                    "notes must be text, not binary data (text that begins with \"data:\" and has a comma arrives as that; begin it in another way)")
+        }
         let reply = try await call("update_todo", #"{"id": "\#(Self.id)", "notes": "see data:text/plain,hello"}"#)
         XCTAssertFalse(reply.isError, reply.text)
     }

@@ -1,6 +1,6 @@
 ## 1. Tests
 
-- [x] 1.1 Tests of the Examples "values of the wrong type", "one wrong value in a batch" and "a text that is a data URL", in `Tests/CheThingsMCPTests/ToolCallTests.swift`
+- [x] 1.1 Tests of the Examples "values of the wrong type", "one wrong value in a batch" and "a text that the library takes for a data URL", in `Tests/CheThingsMCPTests/ToolCallTests.swift`
 - [x] 1.2 Test of the Example "null for a due date and for a name", in `Tests/CheThingsMCPTests/ToolCallTests.swift`
 - [x] 1.3 Test that the check knows every type in the schemas
 
