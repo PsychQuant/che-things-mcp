@@ -24,7 +24,7 @@ The system SHALL build an explicit date in AppleScript from its year, month and 
 ---
 ### Requirement: A date in digits has one reading everywhere
 
-The system SHALL read a date that is written with digits by the order of its parts and never by the region. Year first is year, month, day. Dots with the year last are day, month, year. Slashes or dashes with the year last SHALL be accepted only when one reading is a real date or both readings are the same day. A time after a year-first date is ignored. The system SHALL refuse any other form, a day that does not exist, and a year outside 1900 to 2200.
+The system SHALL read a date that is written with digits by the order of its parts and never by the region. Year first is year, month, day. Dots with the year last are day, month, year. Slashes or dashes with the year last SHALL be accepted only when one reading is a real date or both readings are the same day. After a year-first date without spaces, a time SHALL be ignored when it is written as H:MM or H:MM:SS, with or without a fraction, AM or PM, and a zone; the day is the written one, whatever the zone. The system SHALL refuse any other form, any other text around the date, a day that does not exist, and a year outside 1900 to 2200.
 
 #### Scenario: Digits in different forms
 
@@ -38,7 +38,10 @@ The system SHALL read a date that is written with digits by the order of its par
 | 2027-04-12 | 2027, 4, 12 |
 | 2027/4/2 | 2027, 4, 2 |
 | 20270412 | 2027, 4, 12 |
+| 2027. 4. 12. | 2027, 4, 12 |
 | 2027-04-12T23:00:00Z | 2027, 4, 12 |
+| 20270412 15:00 | 2027, 4, 12 |
+| 2027-04-12 3:00 PM | 2027, 4, 12 |
 | 2027年4月12日 | 2027, 4, 12 |
 | 12.04.2027 | 2027, 4, 12 |
 | 13/04/2027 | 2027, 4, 13 |
@@ -51,35 +54,17 @@ The system SHALL read a date that is written with digits by the order of its par
 | 2027-02-30 | refused |
 | 2027-13-45 | refused |
 | 0027-04-12 | refused |
-
----
-### Requirement: A date in words keeps the numbers that were written
-
-The system SHALL accept dates in words, such as `12. April 2027` or `next friday`. When the text holds a year or a day number, the result SHALL have that year and that day, or be the current day plus that number of days, weeks, months or years; otherwise the text is refused.
-
-#### Scenario: Words with and without numbers
-
-- **WHEN** a date in words is read
-- **THEN** a written day and year are kept, and a day that does not exist is refused
-
-##### Example: forms in words
-
-| Input | Read as |
-| ----- | ------- |
-| 12. April 2027 | 2027, 4, 12 |
-| April 12, 2027 | 2027, 4, 12 |
-| Monday, April 12, 2027 | 2027, 4, 12 |
-| February 30, 2027 | refused |
-| in 3 days | the third day after today |
+| 2027-04-12 3pm | refused |
+| 2027-04-12 10:00 to 2027-04-15 | refused |
 
 ---
 ### Requirement: Input that is not a date is refused before any script runs
 
-The system SHALL return an error that names the value and asks for YYYY-MM-DD, and SHALL NOT run any script for that call.
+When the text of `due_date` or `when` has none of the accepted forms, the system SHALL return an error that names the value and asks for YYYY-MM-DD, and SHALL NOT run any script for that call. The keywords of `when` are read without regard to capitals and to spaces around them.
 
 #### Scenario: The value cannot be read
 
-- **WHEN** `due_date` or `when` of any tool that accepts it is not a date and not one of the keywords
+- **WHEN** the text of `due_date` or `when` of any tool that accepts it is not a date and not one of the keywords
 - **THEN** the call fails, and nothing is created or changed
 
 ##### Example: text and an empty string
@@ -87,3 +72,65 @@ The system SHALL return an error that names the value and asks for YYYY-MM-DD, a
 - **GIVEN** a server whose script runner records every script
 - **WHEN** `add_todo`, `add_project` or `update_todo` receives `soonish` or an empty string as a date
 - **THEN** the error is an invalid parameter that contains `YYYY-MM-DD`, and no script was recorded
+
+#### Scenario: A keyword is written loosely
+
+- **WHEN** `when` is a keyword with capitals or spaces around it
+- **THEN** the item is scheduled as for the keyword itself
+
+##### Example: spaces and capitals
+
+- **WHEN** `update_todo` receives `when` ` anytime ` or `Tomorrow`
+- **THEN** the script moves the to-do to Anytime, or schedules it for the day after the current date
+
+---
+### Requirement: A date in words is read whole or refused
+
+The system SHALL accept these forms in words, and no others: an English month name (whole, its first three letters, or `Sept`) with a day, also written as `12th` or `12.`, and a four-digit year, in either order, with or without a weekday; `today`; `tomorrow`; `in N days` and `in N weeks`. Every word and number of the text SHALL belong to the form. The system SHALL refuse a day that does not exist and a weekday that is not the weekday of the date.
+
+#### Scenario: Words in and outside the list
+
+- **WHEN** a text with words is read in any region
+- **THEN** the result is the day that all its words and numbers name, or the text is refused
+
+##### Example: forms in words
+
+| Input (today is 24 December 2026) | Read as |
+| ----- | ------- |
+| 12. April 2027 | 2027, 4, 12 |
+| April 12, 2027 | 2027, 4, 12 |
+| Monday, April 12, 2027 | 2027, 4, 12 |
+| today | 2026, 12, 24 |
+| in 3 days | 2026, 12, 27 |
+| in 2 weeks | 2027, 1, 7 |
+| February 30, 2027 | refused |
+| 二月三十日 | refused |
+| Monday, April 13, 2027 | refused |
+| April 12 | refused |
+| 12. Mai 28 | refused |
+| April 12 or 13, 2027 | refused |
+| April 12 last year | refused |
+| next friday | refused |
+| not tomorrow | refused |
+
+##### Example: 4000 random texts
+
+- **GIVEN** texts put together at random, with a fixed seed, from month names, weekdays, numbers, dates, signs and other words
+- **WHEN** `update_todo` receives each of them as `due_date`
+- **THEN** it either sets a day whose year, month name or number, day and weekday are exactly the parts of the text, or refuses the text and runs no script
+
+---
+### Requirement: The form the read tools return is accepted
+
+The system SHALL accept a date in the full form of the region of the Mac, with the time as the read tools return it or without a time, and in its long form. The text SHALL be exactly what macOS writes for the day it is read as, apart from the kind of its spaces.
+
+#### Scenario: A date is read and sent back
+
+- **WHEN** a date from a read tool is given as `due_date` or `when` on the same Mac
+- **THEN** it is read as the same day
+
+##### Example: every region macOS knows
+
+- **GIVEN** the full form with the time and without it, written for three days in each region that macOS lists
+- **WHEN** each text is read with that region
+- **THEN** each is read as the day it was written for
