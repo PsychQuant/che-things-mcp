@@ -8,7 +8,7 @@ Keeps an argument that a tool cannot use from being ignored without an error.
 
 ### Requirement: An argument of the wrong type is refused
 
-Before a tool runs, the system SHALL compare every argument that the tool defines with the type in the `inputSchema` of the tool, and the elements of lists and the fields of batch items with theirs. When a value has another type, the call SHALL fail with an error that names the place of the value, and no script SHALL run and no URL SHALL be opened. For a batch tool this SHALL hold for the whole call: one value of the wrong type refuses every item. A text that the MCP library hands over as binary data SHALL be refused too: the library does this with most texts that begin with `data:` and have a comma. An argument that the tool does not define SHALL be ignored.
+Before a tool runs, the system SHALL compare every argument that the tool defines with the type in the `inputSchema` of the tool, and the elements of lists and the fields of batch items with theirs. When a value has another type, the call SHALL fail with an error that names the place of the value, and no script SHALL run and no URL SHALL be opened. For a batch tool this SHALL hold for the whole call: one value of the wrong type refuses every item. This check comes first: where another spec fails only the item of a batch that has a bad id, date or tag name, it speaks of values that passed this check. A text that the MCP library hands over as binary data SHALL be refused too: the library does this with most texts that begin with `data:` and have a comma. An argument that the tool does not define SHALL be ignored.
 
 #### Scenario: A value has another type than the schema
 
