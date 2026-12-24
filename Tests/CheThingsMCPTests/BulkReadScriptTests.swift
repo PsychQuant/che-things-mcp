@@ -14,7 +14,7 @@ final class BulkReadScriptTests: XCTestCase {
 
     private func scripts(_ call: (ThingsManager) async throws -> Void, reply: String = "") async -> [String] {
         let recorder = Recorder()
-        let manager = ThingsManager(runScript: { recorder.scripts.append($0); return reply == "" || $0 == ThingsManager.todoContainersScript ? "" : reply }, openURL: { _ in })
+        let manager = ThingsManager(runScript: { recorder.scripts.append($0); return $0 == ThingsManager.projectIdsScript || $0 == ThingsManager.todoContainersScript ? "" : reply }, openURL: { _ in })
         _ = try? await call(manager)
         return recorder.scripts
     }
@@ -27,6 +27,7 @@ final class BulkReadScriptTests: XCTestCase {
         let selection = await scripts { _ = try await $0.getSelectedTodos() }
         XCTAssertEqual(selection, [ThingsManager.selectedTodosScript])
         // A project or area lists only open to-dos, so names come from the container lists by id.
+        // The scripts of an area include the ids of all projects, to leave its projects out (issue 16).
         let byContainer: [(String, String, (ThingsManager) async throws -> Void)] = [
             ("project id", #"to dos of project id "\#(Self.id)""#, { _ = try await $0.getTodosInProject(projectId: Self.id) }),
             ("project name", #"to dos of project "a \"b\"""#, { _ = try await $0.getTodosInProject(projectName: #"a "b""#) }),
@@ -35,8 +36,9 @@ final class BulkReadScriptTests: XCTestCase {
         ]
         for (name, collection, call) in byContainer {
             let generated = await scripts(call, reply: Self.oneToDo)
-            XCTAssertEqual(generated, [ThingsManager.todosScript(collection: collection, readContainers: false),
-                                       ThingsManager.todoContainersScript], name)
+            let projectIds = name.hasPrefix("area") ? [ThingsManager.projectIdsScript] : []
+            XCTAssertEqual(generated, [ThingsManager.todosScript(collection: collection, readContainers: false)]
+                           + projectIds + [ThingsManager.todoContainersScript], name)
         }
     }
 

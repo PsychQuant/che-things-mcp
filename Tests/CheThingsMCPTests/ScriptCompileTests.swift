@@ -83,9 +83,10 @@ final class ScriptCompileTests: XCTestCase {
             XCTAssertGreaterThan(recorder.scripts.count, before, "\(name) produced no script")
             named += recorder.scripts[before...].map { (name, $0) }
         }
-        // searchTodos stops after the first script when the stand-in returns no to-dos, so its second
-        // script is never built above; both fixed scripts are listed directly (issue 6).
+        // searchTodos and getTodosInArea stop after the first script when the stand-in returns no to-dos,
+        // so their other scripts are never built above; the fixed scripts are listed directly (issue 6).
         named += [("openTodosScript", ThingsManager.openTodosScript),
+                  ("projectIdsScript", ThingsManager.projectIdsScript),
                   ("todoContainersScript", ThingsManager.todoContainersScript)]
         return named
     }

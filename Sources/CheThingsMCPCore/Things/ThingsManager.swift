@@ -623,6 +623,18 @@ public actor ThingsManager {
     end tell
     """
 
+    /// The id of every project, read in one Apple Event.
+    static let projectIdsScript = """
+    tell application "Things3"
+        set allIds to id of projects
+        set output to {}
+        repeat with i from 1 to count of allIds
+            set end of output to {(item i of allIds) as text}
+        end repeat
+        return output
+    end tell
+    """
+
     /// Each project and area as `kind, name, comma-separated to-do ids`: four Apple Events in all.
     static let todoContainersScript = """
     tell application "Things3"
@@ -670,17 +682,19 @@ public actor ThingsManager {
         // Dates first: an unreadable one fails before any script runs (issue 7)
         let due = try dueDate.map { try settingDueDate("newTodo", $0) }
         let schedule = try when.map { try scheduling("newTodo", $0) }
+        let tagNames = try tags.map(Self.tagList)
 
-        // Validate project exists before attempting to create todo
+        // Validate project exists before attempting to create todo. Only an error that says so means that
+        // there is none; the runner maps every other one, such as a missing permission (issue 19).
         if let projectName = projectName {
             let checkScript = """
             tell application "Things3"
                 try
-                    set proj to first project whose name is "\(escapeForAppleScript(projectName))"
-                    return "found"
-                on error
+                    if (count of (projects whose name is "\(escapeForAppleScript(projectName))")) is 0 then return "not_found"
+                on error number -1728
                     return "not_found"
                 end try
+                return "found"
             end tell
             """
             let checkResult = try await executeAppleScript(checkScript)
@@ -695,8 +709,8 @@ public actor ThingsManager {
             properties += ", notes:\"\(escapeForAppleScript(notes))\""
         }
 
-        if let tags = tags, !tags.isEmpty {
-            properties += ", tag names:\(AppleScriptText.literal(tags.joined(separator: ", ")))"
+        if let tagNames, !tagNames.isEmpty {
+            properties += ", tag names:\(AppleScriptText.literal(tagNames))"
         }
 
         // Determine where to create the todo
@@ -755,14 +769,15 @@ public actor ThingsManager {
         when: String? = nil
     ) async throws -> Project {
         let schedule = try when.map { try scheduling("newProject", $0) }
+        let tagNames = try tags.map(Self.tagList)
         var properties = "name:\"\(escapeForAppleScript(name))\""
 
         if let notes = notes {
             properties += ", notes:\"\(escapeForAppleScript(notes))\""
         }
 
-        if let tags = tags, !tags.isEmpty {
-            properties += ", tag names:\(AppleScriptText.literal(tags.joined(separator: ", ")))"
+        if let tagNames, !tagNames.isEmpty {
+            properties += ", tag names:\(AppleScriptText.literal(tagNames))"
         }
 
         // Things 3's `make` command does NOT support `in area "..."` for projects.
@@ -807,6 +822,7 @@ public actor ThingsManager {
         when: String? = nil
     ) async throws {
         let id = try AppleScriptText.validatedID(id)  // issue 9: ids enter script source
+        let tagNames = try tags.map(Self.tagList)
         var updates: [String] = []
 
         if let name = name {
@@ -815,8 +831,8 @@ public actor ThingsManager {
         if let notes = notes {
             updates.append("set notes of targetTodo to \"\(escapeForAppleScript(notes))\"")
         }
-        if let tags = tags {
-            updates.append("set tag names of targetTodo to \(AppleScriptText.literal(tags.joined(separator: ", ")))")
+        if let tagNames {
+            updates.append("set tag names of targetTodo to \(AppleScriptText.literal(tagNames))")
         }
         let due = try dueDate.map { try settingDueDate("targetTodo", $0) }
         let schedule = try when.map { try scheduling("targetTodo", $0) }
@@ -843,6 +859,7 @@ public actor ThingsManager {
         tags: [String]? = nil
     ) async throws {
         let id = try AppleScriptText.validatedID(id)  // issue 9: ids enter script source
+        let tagNames = try tags.map(Self.tagList)
         var updates: [String] = []
 
         if let name = name {
@@ -851,8 +868,8 @@ public actor ThingsManager {
         if let notes = notes {
             updates.append("set notes of targetProject to \"\(escapeForAppleScript(notes))\"")
         }
-        if let tags = tags {
-            updates.append("set tag names of targetProject to \(AppleScriptText.literal(tags.joined(separator: ", ")))")
+        if let tagNames {
+            updates.append("set tag names of targetProject to \(AppleScriptText.literal(tagNames))")
         }
 
         guard !updates.isEmpty else {
@@ -972,14 +989,25 @@ public actor ThingsManager {
 
     // MARK: - Area Operations
 
+    /// The text for `tag names`, which Things 3 reads as names separated by commas. A name that holds
+    /// one would become several tags, so it is refused (issue 13).
+    private static func tagList(_ tags: [String]) throws -> String {
+        // By scalar: a comma and a combining character after it are one Character.
+        if let tag = tags.first(where: { $0.unicodeScalars.contains(",") }) {
+            throw ThingsError.invalidParameter("The tag '\(tag)' has a comma in its name. Things 3 separates tags by commas, so it would become several tags. Pass each tag as its own element, without commas.")
+        }
+        return tags.joined(separator: ", ")
+    }
+
     public func addArea(
         name: String,
         tags: [String]? = nil
     ) async throws -> Area {
+        let tagNames = try tags.map(Self.tagList)
         var properties = "name:\"\(escapeForAppleScript(name))\""
 
-        if let tags = tags, !tags.isEmpty {
-            properties += ", tag names:\(AppleScriptText.literal(tags.joined(separator: ", ")))"
+        if let tagNames, !tagNames.isEmpty {
+            properties += ", tag names:\(AppleScriptText.literal(tagNames))"
         }
 
         let script = """
@@ -1004,13 +1032,14 @@ public actor ThingsManager {
         tags: [String]? = nil
     ) async throws {
         let id = try AppleScriptText.validatedID(id)  // issue 9: ids enter script source
+        let tagNames = try tags.map(Self.tagList)
         var updates: [String] = []
 
         if let name = name {
             updates.append("set name of targetArea to \"\(escapeForAppleScript(name))\"")
         }
-        if let tags = tags {
-            updates.append("set tag names of targetArea to \(AppleScriptText.literal(tags.joined(separator: ", ")))")
+        if let tagNames {
+            updates.append("set tag names of targetArea to \(AppleScriptText.literal(tagNames))")
         }
 
         guard !updates.isEmpty else {
@@ -1303,7 +1332,11 @@ public actor ThingsManager {
 
         // A project or area lists open to-dos only, so names come from the container lists (issue 6).
         let script = Self.todosScript(collection: "to dos of \(areaRef)", readContainers: false)
-        return try await withContainerNames(try parseTodosFromOutput(await executeAppleScript(script)))
+        let items = try parseTodosFromOutput(await executeAppleScript(script))
+        guard !items.isEmpty else { return [] }
+        // Things 3 counts a project as a to-do of its area (issue 16).
+        let projectIds = Set(try Self.records(in: await executeAppleScript(Self.projectIdsScript), fieldCount: 1).joined())
+        return try await withContainerNames(items.filter { !projectIds.contains($0.id) })
     }
 
     public func getProjectsInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Project] {

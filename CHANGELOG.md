@@ -16,9 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Input that is not certainly one day is refused before anything is created or changed** (#7): `04/12/2027` (April or December), `4/12/27`, `12/4`, a day that does not exist (`2027-02-30`, stored as 2 March before), an empty string, and text that is not a date. The error asks for `YYYY-MM-DD`.
 - **Dates in words are read whole or refused** (#7). Read are an English month name with day and year (`12. April 2027`, `Monday, April 12, 2027`), `today`, `tomorrow`, `in 3 days`, `in 2 weeks`, and the form in which the read tools return dates, with its time. Other forms that macOS writes in the region's language, such as `12. März 2027`, are no longer read, nor is any form in a calendar that names years in cycles of 60 (Chinese, Korean and Vietnamese lunar calendar). Refused are dates without a year (`April 12`) and everything else, `next friday` included: it means this week to some and next week to others. Before, macOS picked a date out of the text and ignored the rest, so `二月三十日` (30 February) became 2 March. Keywords such as `anytime` may have spaces around them.
 - When Things 3 is not installed or not running, the error says so, in every system language: it is decided by the AppleScript error number instead of English text (which did not match the real English message either). "Not running" has a message of its own and no longer says that Things 3 is not installed. (#10)
+- **`move_todo`, `move_project` and `show_list` answer with valid JSON for every name when they succeed** (#25). A quote, a backslash or a line break in the name of a project, area or list made the reply unreadable as JSON.
+- **An argument of the wrong type is refused instead of ignored** (#20). `add_todo` with the number `20270412` as `due_date` created the to-do without a deadline, `complete_todo` with `"completed": "false"` completed it, and a list lost every element that is not text. Every tool now compares its arguments with its schema before it does anything, and the error names the place, for example `items[2].due_date`; in a batch one such value refuses the whole call, and no item is created or changed. `null` counts as not given, except as an element of a list. Most texts that begin with `data:` and have a comma, such as `data: age, sex and income`, are refused as well, because the MCP library hands them over as binary data; before, such a note was left out without an error.
+- **`add_todo` and `create_todos_batch` report a project as not found only when there is none** (#19). A missing Automation permission, Things 3 not running or a timeout was reported as `Project '…' not found` too.
+- **A tag name with a comma is refused** (#13). Things 3 takes the tags of an item as one text with commas between the names, so `["a, b"]` set the two tags `a` and `b`. The tools that set tags now refuse it with an error before a script runs (in a batch, for that item only); pass `["a", "b"]` for two tags.
 - Names, notes or tags containing `|||` or `###` no longer shift fields when results are parsed (#9).
 - **Empty dates from `get_todos_in_project`, `get_todos_in_area` and `get_selected_todos` are now empty** (#6). These three returned the text `missing value` for a to-do with no due, scheduled or completion date (all 280 completion dates in one project); the list tools already returned an empty value, and now all of them do.
 - **`get_projects_in_area` now works** (#6, #14). It used `projects of <area>`, which current Things rejects for every area (`-1728`). It now lists all projects in one read and keeps the ones in that area; a missing area is still an error. When that read leaves out a project that has an area, both project tools read the areas project by project, as before.
+
+### Changed
+- **`get_todos_in_area` no longer lists the projects of the area** (#16). Things 3 counts a project as a to-do of its area, so the tool returned both; over seven areas, 29 of the 39 items it returned were projects. Use `get_projects_in_area` for the projects. When the ids of the projects cannot be read, the call fails instead of returning projects as to-dos.
 
 ### Performance
 - **Five read tools read in bulk instead of one Apple Event per property per item** (#6). Measured over MCP on 441 open to-dos and 33 projects:
@@ -30,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   | `get_projects` | 2.4 s | 0.2 s |
   | `get_todos_in_area` | 2.0 s | 0.1 s |
   | `get_projects_in_area` | error | 0.2 s |
+
+  Measured on 20 October 2026. The scripts have changed since then, and `get_todos_in_area` now also reads the ids of all projects (#16); the numbers were not measured again.
 
   `get_selected_todos` still reads item by item, now from one reading of the selection, so that a click during the call cannot mix two to-dos.
 

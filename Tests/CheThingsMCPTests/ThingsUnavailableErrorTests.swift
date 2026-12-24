@@ -58,6 +58,41 @@ final class ThingsUnavailableErrorTests: XCTestCase {
         XCTAssertFalse(text.contains("not installed"))
     }
 
+    // spectra-scenario: things-unavailable-errors / The question fails / counts and error numbers
+    /// Runs the script that looks for a project, with a number or an error in place of the question
+    /// to Things 3 and without the application.
+    func testOnlyNoProjectAndMinus1728AreReportedAsNotFound() async {
+        final class Recorder: @unchecked Sendable { var created = false }
+        let notFound = ThingsError.invalidParameter("Project 'Work' not found")
+        let cases: [(answer: String, expected: ThingsError?)] = [
+            ("return 0", notFound),
+            ("return 1", nil),
+            ("return 2", nil),
+            (#"error "x" number -1728"#, notFound),
+            (#"error "x" number -600"#, .thingsNotRunning),
+            (#"error "x" number -1743"#, .automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath())),
+            (#"error "x" number -1712"#, .scriptError("x")),
+        ]
+        for (answer, expected) in cases {
+            let recorder = Recorder()
+            let manager = ThingsManager(runScript: { script in
+                guard script.contains("whose name is \"Work\"") else { recorder.created = true; return "id" }
+                let local = script
+                    .replacingOccurrences(of: #"tell application "Things3""#, with: "tell me")
+                    .replacingOccurrences(of: #"count of (projects whose name is "Work")"#, with: "my question()")
+                guard !local.contains("Things3"), !local.contains("projects") else {
+                    throw ThingsError.scriptError("not run, it would address Things 3: \(local)")
+                }
+                return try await AppleScriptRunner.run("on question()\n\(answer)\nend question\n\(local)",
+                                                       isThingsInstalled: { true })
+            }, openURL: { _ in })
+            var error: ThingsError?
+            do { _ = try await manager.addTodo(name: "n", projectName: "Work") } catch let e as ThingsError { error = e } catch { XCTFail("\(error)") }
+            XCTAssertEqual(error, expected, answer)
+            XCTAssertEqual(recorder.created, expected == nil, answer)
+        }
+    }
+
     func testTheInstallLookupFindsNoMadeUpApplication() {
         XCTAssertFalse(AutomationProbe.isInstalled(bundleID: "com.example.che-things-mcp.no-such-app"))
     }
