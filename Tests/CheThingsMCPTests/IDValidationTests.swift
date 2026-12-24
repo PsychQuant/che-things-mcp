@@ -67,6 +67,27 @@ final class IDValidationTests: XCTestCase {
         await assertRejected("setChecklistItems") { try await $0.setChecklistItems(todoId: id, items: ["a"]) }
     }
 
+    // spectra-scenario: script-text / One item of a batch has an id with other characters / two items
+    func testABatchToolRefusesTheItemWithTheMalformedIDAndGoesOn() async {
+        let ids = [Self.badID, Self.goodID]
+        let calls: [(String, (ThingsManager) async -> ThingsManager.BatchResult)] = [
+            ("completeTodosBatch", { await $0.completeTodosBatch(ids: ids) }),
+            ("deleteTodosBatch", { await $0.deleteTodosBatch(ids: ids) }),
+            ("moveTodosBatch", { await $0.moveTodosBatch(ids: ids, toList: "Today") }),
+            ("updateTodosBatch", { await $0.updateTodosBatch(updates: ids.map { ["id": $0, "name": "n"] }) }),
+        ]
+        for (name, call) in calls {
+            let probe = Probe()
+            let manager = ThingsManager(runScript: { probe.scripts.append($0); return "" }, openURL: { probe.urls.append($0) })
+            let result = await call(manager)
+            XCTAssertEqual(result.results.map(\.success), [false, true], name)
+            XCTAssertTrue(result.results.first?.error?.contains("Invalid") ?? false, "\(name): \(result.results.first?.error ?? "no error")")
+            XCTAssertFalse(probe.scripts.isEmpty, name)
+            XCTAssertTrue(probe.scripts.allSatisfy { $0.contains(Self.goodID) && !$0.contains("& y") }, name)
+            XCTAssertEqual(probe.urls, [], name)
+        }
+    }
+
     // spectra-scenario: script-text / Checklist text and the token go into a URL / a token with an ampersand
     func testTheTokenIsPercentEncoded() async throws {
         let probe = Probe()

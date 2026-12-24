@@ -2,7 +2,8 @@ import Foundation
 import XCTest
 
 /// Issue 9: a structural guard for future tools. It reads the files that generate scripts line by
-/// line. A value written into a string, or joined to one, has to be on the list below, so the usual
+/// line. A value written into a string, joined to one, or added to a variable that holds part of a
+/// script has to be on a list below, so the usual
 /// ways to write a raw value into a script fail here without a test for the tool. It goes by the
 /// spelling: what a listed name holds, and text that is built another way (`String(format:)`, a sum
 /// of variables only), it does not see. Those are the work of `ScriptLiteralTests` and
@@ -19,6 +20,14 @@ final class ScriptInterpolationGuardTests: XCTestCase {
         #"postCreateStatements.joined(separator: "\n            ")"#, "moveCommand", "showCommand", "status", "varName",
         #"schedule?.setup ?? """#, #"due?.setup ?? """#, "variable", "year", "month", "day",
         "encodedItems", "encodedToken",
+    ]
+    /// The variables that hold parts of a script. What is added to one has to begin as a string
+    /// literal, whose values are looked at like all others, or be one of the lines below.
+    private static let scriptParts = #/\b(?:[Ss]cript|updates|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
+    private static let addedStatements: Set<String> = [
+        "updates += [due?.statement, schedule?.statement].compactMap { $0 }",
+        "postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }",
+        "postCreateStatements.append(schedule.statement)",
     ]
     /// Allowed only in a function that has replaced the argument by its validated form.
     private static let ids: Set<String> = ["id", "todoId"]
@@ -42,7 +51,9 @@ final class ScriptInterpolationGuardTests: XCTestCase {
                 if !allowed { unsafe.append(line.trimmingCharacters(in: .whitespaces)) }
             }
             let joined = line.replacing(#"+ "\n""#, with: "")
-            if joined.contains(#/"\s*\+\s*[A-Za-z_(]|[\w)\]]\s*\+\s*"|\b[Ss]cript\s*(\+=|\.append)/#) { unsafe.append(line.trimmingCharacters(in: .whitespaces)) }
+            let statement = line.trimmingCharacters(in: .whitespaces)
+            if joined.contains(#/"\s*\+\s*[A-Za-z_(]|[\w)\]]\s*\+\s*"/#)
+                || (joined.contains(scriptParts) && !addedStatements.contains(statement)) { unsafe.append(statement) }
         }
         return unsafe
     }
@@ -83,6 +94,11 @@ final class ScriptInterpolationGuardTests: XCTestCase {
             #"    set name of t to "\(escapeForAppleScript(a) + name + String(b))""#,
             "    script += name",
             "    script.append(name)",
+            "    updates.append(name)",
+            "    updates += [name]",
+            "    properties += name",
+            "    postCreateStatements.append(name)",
+            "    showCommand += name",
             "func a() {\n    let id = try AppleScriptText.validatedID(id)\n}\nfunc b() {\n    delete to do id \"\\(id)\"\n}",
         ]
         for line in raw { XCTAssertEqual(Self.unsafeInterpolations(in: line).count, 1, line) }
