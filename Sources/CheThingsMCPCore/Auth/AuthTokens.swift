@@ -36,8 +36,8 @@ public struct AuthTokens: Sendable {
 
     /// For the tool `set_auth_token`: stores the token only when there is none from any source.
     func setFirst(_ text: String) throws {
-        let token = try Self.validated(text)
         if let source = try current()?.source { throw AuthTokenError.alreadySet(source) }
+        let token = try Self.validated(text)
         // Another server may have stored one since: the keychain itself refuses a second item.
         let status = item.add(Data(token.utf8))
         if status == errSecDuplicateItem { throw AuthTokenError.alreadySet(.keychain) }
@@ -68,9 +68,9 @@ public struct AuthTokens: Sendable {
         return token
     }
 
-    /// The command with which the user stores or replaces the token.
+    /// The command with which the user stores or replaces the token. It asks for the token.
     static var storeCommand: String {
-        "pbpaste | \(ThingsError.shellQuoted(AutomationSetup.currentBinaryPath())) --store-auth-token"
+        "\(ThingsError.shellQuoted(AutomationSetup.currentBinaryPath())) --store-auth-token"
     }
 }
 
@@ -84,18 +84,19 @@ enum AuthTokenError: LocalizedError, Equatable {
         case .alreadySet(.environment):
             return """
             An auth token is already set, by the environment variable \(AuthTokens.variable), and \
-            set_auth_token does not replace a token. Nothing was changed. Only the user can change it: \
+            set_auth_token does not replace a token. Nothing was changed. The user can change it: \
             edit or remove the variable where this server is configured, then restart the server.
             """
         case .alreadySet(.keychain):
             return """
             An auth token is already stored in the keychain, and set_auth_token does not replace a token. \
-            Nothing was changed. Only the user can replace it: copy the new token in Things 3, then run \
-            this in a terminal: \(AuthTokens.storeCommand)
+            Nothing was changed. The user can replace it with this command in a terminal, \
+            which asks for the new token: \(AuthTokens.storeCommand)
             """
         case .notAToken:
             return """
-            This is not an auth token: it is empty, or it has a space or a line break inside. \
+            This is not an auth token: it is empty, or it has a space, a line break or \
+            another character inside that cannot be part of one. \
             Nothing was stored. Copy the token in Things 3 > Settings > General > Enable Things URLs > Manage.
             """
         case .keychain(let action, let status):
@@ -112,21 +113,33 @@ enum AuthTokenError: LocalizedError, Equatable {
 /// `CheThingsMCP --store-auth-token`: the user stores the token without showing it to a model.
 public enum StoreAuthTokenCommand {
 
-    /// Reads the token from standard input. Returns the exit code of the process.
+    /// Asks for the token in a terminal, and reads standard input otherwise. Returns the exit code of the process.
     public static func run() -> Int32 {
-        let input = isatty(STDIN_FILENO) == 1 ? nil : FileHandle.standardInput.readDataToEndOfFile()
-        let (code, text) = result(input: input, tokens: AuthTokens(environment: [:], item: KeychainAuthTokenItem(dialogs: true)))
+        let input = isatty(STDIN_FILENO) == 1 ? askInTerminal() : try? FileHandle.standardInput.readToEnd()
+        let tokens = AuthTokens(environment: [:], item: KeychainAuthTokenItem(dialogs: true))
+        let (code, text) = result(input: input, tokens: tokens)
         fputs(text + "\n", code == 0 ? stdout : stderr)
         return code
     }
 
-    /// `input` is nil when standard input is a terminal: what is typed there would stay on the screen.
+    /// Asks after the command has started, so that copying the command does not take the place of the
+    /// token on the clipboard. What is typed or pasted is not shown.
+    private static func askInTerminal() -> Data? {
+        let prompt = """
+        Copy the token in Things 3 (Settings > General > Enable Things URLs > Manage),
+        paste it here and press Return. It is not shown:
+        """ + " "
+        var buffer = [CChar](repeating: 0, count: 4096)
+        guard readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) != nil else { return nil }
+        let length = strlen(buffer)
+        // A text that fills the buffer was cut off.
+        return length < buffer.count - 1 ? Data(bytes: buffer, count: length) : nil
+    }
+
+    /// `input` is nil when nothing could be read.
     static func result(input: Data?, tokens: AuthTokens) -> (code: Int32, text: String) {
-        guard let input else {
-            return (2, "Copy the token in Things 3, then pipe it in: \(AuthTokens.storeCommand)")
-        }
         do {
-            try tokens.replace(String(data: input, encoding: .utf8) ?? "")
+            try tokens.replace(input.flatMap { String(data: $0, encoding: .utf8) } ?? "")
             return (0, """
             The auth token is stored in the keychain (service \(KeychainAuthTokenItem.service), \
             account \(KeychainAuthTokenItem.account)).

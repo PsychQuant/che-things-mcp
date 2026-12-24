@@ -80,8 +80,8 @@ final class AuthTokenTests: XCTestCase {
     // spectra-scenario: auth-token / The server needs the token / the sources in their order
     func testTheSourcesInTheirOrder() async throws {
         for (environment, stored, used, source) in [
-            ("env", "key", "env", "environment"), ("env", nil, "env", "environment"),
-            (nil, "key", "key", "keychain"), ("", "key", "key", "keychain"), (nil, nil, nil, "none"),
+            ("tok-E", "tok-K", "tok-E", "environment"), ("tok-E", nil, "tok-E", "environment"),
+            (nil, "tok-K", "tok-K", "keychain"), ("", "tok-K", "tok-K", "keychain"), (nil, nil, nil, "none"),
         ] as [(String?, String?, String?, String)] {
             for tool in ["add_checklist_items", "set_checklist_items"] {
                 let reply = try await call(tool, Self.checklist, environment: environment, with: FakeAuthTokenItem(stored))
@@ -93,7 +93,8 @@ final class AuthTokenTests: XCTestCase {
             let parsed = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(status.text.utf8)) as? [String: Any], status.text)
             XCTAssertEqual(parsed["source"] as? String, source)
             XCTAssertEqual(parsed["configured"] as? Bool, used != nil)
-            for value in [environment, stored] { if let value, !value.isEmpty { XCTAssertFalse(status.text.contains("\"\(value)\""), status.text) } }
+            XCTAssertEqual((parsed["message"] as? String)?.contains("--store-auth-token"), source != "environment", status.text)
+            for value in [environment, stored] { if let value, !value.isEmpty { XCTAssertFalse(status.text.contains(value), status.text) } }
         }
     }
 
@@ -149,12 +150,14 @@ final class AuthTokenTests: XCTestCase {
         for (environment, stored, way) in [
             ("env", nil, "restart the server"), ("env", "key", "restart the server"), (nil, "key", "--store-auth-token"),
         ] as [(String?, String?, String)] {
-            let item = FakeAuthTokenItem(stored)
-            let reply = try await call("set_auth_token", #"{"token": "new"}"#, environment: environment, with: item)
-            XCTAssertTrue(reply.isError, reply.text)
-            XCTAssertTrue(reply.text.contains("does not replace a token") && reply.text.contains(way), reply.text)
-            XCTAssertEqual(item.token, stored)
-            XCTAssertFalse(item.calls.contains("add") || item.calls.contains("remove"), "\(item.calls)")
+            for text in ["new", "two words", ""] {
+                let item = FakeAuthTokenItem(stored)
+                let reply = try await call("set_auth_token", #"{"token": "\#(text)"}"#, environment: environment, with: item)
+                XCTAssertTrue(reply.isError, reply.text)
+                XCTAssertTrue(reply.text.contains("does not replace a token") && reply.text.contains(way), reply.text)
+                XCTAssertEqual(item.token, stored)
+                XCTAssertFalse(item.calls.contains("add") || item.calls.contains("remove"), "\(item.calls)")
+            }
         }
     }
 
@@ -204,10 +207,10 @@ final class AuthTokenTests: XCTestCase {
 
     // spectra-scenario: auth-token / The user stores the token / input that cannot be used
     func testTheCommandStoresNothingFromInputThatCannotBeUsed() {
-        for (input, code) in [(nil, 2), ("", 1), ("two words", 1)] as [(String?, Int32)] {
+        for input in [nil, "", "two words"] as [String?] {
             let item = FakeAuthTokenItem("old")
             let result = store(input, item)
-            XCTAssertEqual(result.code, code, result.text)
+            XCTAssertEqual(result.code, 1, result.text)
             XCTAssertEqual(item.token, "old")
             XCTAssertFalse(result.text.contains("two words"), result.text)
         }

@@ -1977,13 +1977,18 @@ public class CheThingsMCPServer {
         do {
             switch try await thingsManager.authTokenSource() {
             case .environment?:
-                (source, message) = ("environment", "Auth token is set by the environment variable \(AuthTokens.variable)")
+                (source, message) = ("environment", """
+                Auth token is set by the environment variable \(AuthTokens.variable), where this server is configured
+                """)
             case .keychain?:
-                (source, message) = ("keychain", "Auth token is stored in the keychain")
+                (source, message) = ("keychain", """
+                Auth token is stored in the keychain. The user can replace it with this command in a terminal, \
+                which asks for the new token: \(AuthTokens.storeCommand)
+                """)
             case nil:
                 (source, message) = ("none", """
-                No auth token is set. The user can copy it in Things 3 (Settings > General > Enable Things URLs > \
-                Manage) and store it with this command in a terminal: \(AuthTokens.storeCommand)
+                No auth token is set. The user can store it with this command in a terminal, which asks for \
+                the token: \(AuthTokens.storeCommand)
                 """)
             }
         } catch {

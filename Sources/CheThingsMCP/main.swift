@@ -21,7 +21,7 @@ if CommandLine.arguments.contains("--print-tcc-path") {
     exit(AutomationSetup.printStatus())
 }
 
-// Stores the auth token from standard input. Exits before the server starts.
+// Asks for the auth token, or reads it from standard input, and stores it. Exits before the server starts.
 if CommandLine.arguments.contains("--store-auth-token") {
     exit(StoreAuthTokenCommand.run())
 }

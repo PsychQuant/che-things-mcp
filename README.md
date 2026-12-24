@@ -24,11 +24,11 @@
 
 #### Option A: MCPB One-Click Install (Recommended)
 
-Download the latest `.mcpb` file from [Releases](https://github.com/PsychQuant/che-things-mcp/releases) and double-click to install.
+Download the latest `.mcpb` file from [Releases](https://github.com/PsychQuant/che-things-mcp/releases) and double-click to install. To update, download the new file and install it again.
 
 #### Option B: Manual Configuration
 
-Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
+Download the binary as in [Register the binary yourself](#option-b-register-the-binary-yourself), without the last command. It never updates itself; that section says how to update it. Then edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 
 ```json
 {
@@ -50,6 +50,8 @@ Edit `~/Library/Application Support/Claude/claude_desktop_config.json`:
 ```
 
 The plugin downloads the binary to `~/bin/CheThingsMCP`, and the newer one when an update of the plugin asks for it. Claude Code does not update plugins of this marketplace by itself unless you turn that on: `/plugin` > **Marketplaces** > `psychquant-claude-plugins` > auto-update. Without it, run `claude plugin update che-things-mcp@psychquant-claude-plugins` now and then.
+
+If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-releases-after-v171) first.
 
 #### Option B: Register the binary yourself
 
@@ -114,17 +116,17 @@ Some operations (like checklist management) require a Things3 auth token.
 
 ### Storing it (releases after v1.7.1)
 
-Copy the token, then run this in a terminal:
+Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return.
 
 ```bash
-pbpaste | ~/bin/CheThingsMCP --store-auth-token
+~/bin/CheThingsMCP --store-auth-token
 ```
 
-It stores the token in the macOS keychain, in place of an older one. The server reads it from there after every restart, however it was installed. The token does not appear on the screen, in the shell history or in a conversation. When the server runs from another place, as with the `.mcpb` file, use the command that `check_auth_status` prints: it has the right path.
+It stores the token in the macOS keychain, in place of an older one. The token does not appear on the screen, in the shell history or in a conversation. Versions up to v1.7.1 do not have this command and start the server instead; `~/bin/CheThingsMCP --help` lists it when yours has it. When the server runs from another place, as with the `.mcpb` file, use the command that `check_auth_status` prints: it has the right path.
 
 The tool `set_auth_token` stores a token in the keychain too, but the token then passes through the conversation. It works only while there is no token: **it never replaces one**. To replace a token, run the command above, or change the environment variable below if you use it.
 
-`check_auth_status` says where the token comes from (`environment`, `keychain`, `none`, or `unknown` when the keychain cannot be read), never what it is. If it says `unknown`, run the command above again: macOS decides which program may read the item, and the one that stored it may.
+`check_auth_status` says where the token comes from (`environment`, `keychain`, `none`, or `unknown` when the keychain cannot be read), never what it is. The server never lets macOS ask you about the keychain, because a tool call would wait for the answer; a refusal shows up as `unknown`. Then run the command above again: macOS decides which program may read the item, and the one that stored it may.
 
 ### With an environment variable
 
@@ -145,7 +147,7 @@ A token in the environment variable `THINGS3_AUTH_TOKEN` goes before the one in 
 }
 ```
 
-**Claude Code**:
+**Claude Code**, for a [binary that you registered yourself](#option-b-register-the-binary-yourself), which never updates itself:
 
 ```bash
 claude mcp add --scope user --transport stdio che-things-mcp \

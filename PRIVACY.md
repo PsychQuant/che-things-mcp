@@ -48,7 +48,7 @@ On first use, macOS will automatically prompt for this permission.
 - **How to get**: Things 3 → Settings → General → Enable Things URLs → Manage
 - **Where it is kept**: In the environment variable `THINGS3_AUTH_TOKEN`, if you set it, or in the macOS keychain (service `com.checheng.CheThingsMCP`, account `THINGS3_AUTH_TOKEN`) after `CheThingsMCP --store-auth-token` or the tool `set_auth_token`
 - **How to delete it**: `security delete-generic-password -s com.checheng.CheThingsMCP -a THINGS3_AUTH_TOKEN`, or delete the item in Keychain Access
-- **Note**: The auth token is only used for local URL Scheme calls, never transmitted externally
+- **Note**: The auth token is only used for local URL Scheme calls, never transmitted externally by this server. A token that you give to the tool `set_auth_token` is part of your conversation with the client; one that you give to `--store-auth-token` is not
 
 ## How to Grant Permissions
 
@@ -97,5 +97,4 @@ For questions or concerns about privacy, please open an issue on the project's G
 
 ---
 
-*Last updated: 2026-01-15*
-*Version: 1.2.2*
+*Last updated: 2026-12-25*

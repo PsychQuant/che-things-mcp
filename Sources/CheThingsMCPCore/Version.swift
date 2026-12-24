@@ -34,9 +34,8 @@ public enum AppVersion {
                                Terminal.app with Things 3 open.
             --print-tcc-path   Print this binary's path, bundle identifier and the Automation
                                status for Things 3. Never shows a dialog.
-            --store-auth-token Read the Things 3 auth token from standard input and store it in
-                               the keychain, in place of an older one:
-                               pbpaste | CheThingsMCP --store-auth-token
+            --store-auth-token Ask for the Things 3 auth token, or read it from standard input,
+                               and store it in the keychain, in place of an older one.
 
         DESCRIPTION:
             This MCP server provides 47 tools for managing Things 3:
