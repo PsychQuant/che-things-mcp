@@ -244,7 +244,7 @@ public actor ThingsManager {
         return formatter
     }()
 
-    /// AppleScript that lists every area as id, name, tag names, with the field and record separators of `AppleScriptText`.
+    /// AppleScript that lists every area as id, name, tag names, one list of texts for each.
     /// Reads each property for all areas in one Apple Event instead of three per area, with the same
     /// length check and per-area fallback as `tagsScript`; issue 5.
     static let areasScript = """
@@ -263,15 +263,15 @@ public actor ThingsManager {
                 set end of allTags to tag names of a
             end repeat
         end if
-        set output to ""
+        set output to {}
         repeat with i from 1 to areaCount
-            set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.recordSeparatorExpression)
+            set end of output to {(item i of allIds) as text, (item i of allNames) as text, (item i of allTags) as text}
         end repeat
         return output
     end tell
     """
 
-    /// AppleScript that lists every tag as id, name, parent tag name, with the field and record separators of `AppleScriptText`.
+    /// AppleScript that lists every tag as id, name, parent tag name, one list of texts for each.
     /// Reads each property for all tags in one Apple Event. If a bulk read fails or comes back with
     /// a different length than the id list (a Things version that refuses the bulk form, or tags
     /// changed between events), it reads tag by tag instead. Output matches the old per-item loop
@@ -299,11 +299,11 @@ public actor ThingsManager {
                 set end of allParents to parentName
             end repeat
         end if
-        set output to ""
+        set output to {}
         repeat with i from 1 to tagCount
             set parentName to ""
             if item i of allParents is not missing value then set parentName to item i of allParents
-            set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & parentName & \(AppleScriptText.recordSeparatorExpression)
+            set end of output to {(item i of allIds) as text, (item i of allNames) as text, parentName as text}
         end repeat
         return output
     end tell
@@ -327,7 +327,7 @@ public actor ThingsManager {
         let script = Self.todosScript(collection: "to dos of \(listRef)")
 
         let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
+        return try parseTodosFromOutput(result)
     }
 
     /// AppleScript that lists every to-do of `collection` (an object specifier such as
@@ -363,8 +363,8 @@ public actor ThingsManager {
             set allScheduledDates to activation date of \(collection)
             set allCompletionDates to completion date of \(collection)
 
-        \(containerReads)            -- Build output (only string concatenation, no Apple Events)
-            set output to ""
+        \(containerReads)            -- Build output (no Apple Events)
+            set output to {}
             repeat with i from 1 to todoCount
                 set dueStr to ""
                 if item i of allDueDates is not missing value then
@@ -391,7 +391,7 @@ public actor ThingsManager {
                     set areaStr to item i of allAreas as string
                 end if
 
-                set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
+                set end of output to {(item i of allIds) as text, (item i of allNames) as text, (item i of allNotes) as text, (item i of allStatuses) as text, (item i of allTags) as text, dueStr as text, schedStr as text, compStr as text, projStr as text, areaStr as text}
             end repeat
 
             return output
@@ -489,7 +489,7 @@ public actor ThingsManager {
     // MARK: - Projects
 
     public func getProjects() async throws -> [Project] {
-        parseProjectsFromOutput(try await executeAppleScript(Self.projectsScript(areaRef: nil)))
+        try parseProjectsFromOutput(await executeAppleScript(Self.projectsScript(areaRef: nil)))
     }
 
     /// AppleScript that lists every project, or only those in `areaRef` (an object specifier such as
@@ -554,11 +554,11 @@ public actor ThingsManager {
                     set end of projAreaIds to projAreaId
                 end repeat
             end if
-            set output to ""
+            set output to {}
             repeat with i from 1 to projectCount
                 set projAreaId to item i of projAreaIds
                 if \(keep) then
-                    set output to output & (item i of allIds) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNames) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allNotes) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allStatuses) & \(AppleScriptText.fieldSeparatorExpression) & (item i of allTags) & \(AppleScriptText.fieldSeparatorExpression) & (item i of projAreas) & \(AppleScriptText.fieldSeparatorExpression) & (count of (item i of allTodoIds)) & \(AppleScriptText.recordSeparatorExpression)
+                    set end of output to {(item i of allIds) as text, (item i of allNames) as text, (item i of allNotes) as text, (item i of allStatuses) as text, (item i of allTags) as text, (item i of projAreas) as text, (count of (item i of allTodoIds)) as text}
                 end if
             end repeat
             return output
@@ -589,7 +589,7 @@ public actor ThingsManager {
     /// without a project and so cannot be aligned by index. Project and area names come from a
     /// second script that lists each container's to-do ids, and are filled in here (issue 6).
     private func getAllOpenTodos() async throws -> [Todo] {
-        try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(Self.openTodosScript)))
+        try await withContainerNames(try parseTodosFromOutput(await executeAppleScript(Self.openTodosScript)))
     }
 
     /// Fills project and area names by to-do id from `todoContainersScript`. Only for open to-dos:
@@ -597,7 +597,7 @@ public actor ThingsManager {
     /// logbook to-dos with a project appear), so a completed to-do would lose its names here.
     private func withContainerNames(_ todos: [Todo]) async throws -> [Todo] {
         guard !todos.isEmpty else { return [] }
-        let containers = Self.parseContainers(try await executeAppleScript(Self.todoContainersScript))
+        let containers = try Self.parseContainers(await executeAppleScript(Self.todoContainersScript))
         return todos.map { todo in
             Todo(id: todo.id, name: todo.name, notes: todo.notes, status: todo.status, tagNames: todo.tagNames,
                  dueDate: todo.dueDate, scheduledDate: todo.scheduledDate, completionDate: todo.completionDate,
@@ -609,7 +609,7 @@ public actor ThingsManager {
     static let openTodosScript = """
     tell application "Things3"
         set ps to properties of (to dos whose status is open)
-        set output to ""
+        set output to {}
         repeat with r in ps
             set dueStr to ""
             if due date of r is not missing value then set dueStr to (due date of r) as string
@@ -617,7 +617,7 @@ public actor ThingsManager {
             if activation date of r is not missing value then set schedStr to (activation date of r) as string
             set compStr to ""
             if completion date of r is not missing value then set compStr to (completion date of r) as string
-            set output to output & (id of r) & \(AppleScriptText.fieldSeparatorExpression) & (name of r) & \(AppleScriptText.fieldSeparatorExpression) & (notes of r) & \(AppleScriptText.fieldSeparatorExpression) & (status of r) & \(AppleScriptText.fieldSeparatorExpression) & (tag names of r) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & "" & \(AppleScriptText.fieldSeparatorExpression) & "" & \(AppleScriptText.recordSeparatorExpression)
+            set end of output to {(id of r) as text, (name of r) as text, (notes of r) as text, (status of r) as text, (tag names of r) as text, dueStr as text, schedStr as text, compStr as text, "", ""}
         end repeat
         return output
     end tell
@@ -632,12 +632,12 @@ public actor ThingsManager {
         set areaTodoIds to id of to dos of areas
         set savedDelimiters to AppleScript's text item delimiters
         set AppleScript's text item delimiters to ","
-        set output to ""
+        set output to {}
         repeat with j from 1 to count of projectNames
-            set output to output & "project" & \(AppleScriptText.fieldSeparatorExpression) & (item j of projectNames) & \(AppleScriptText.fieldSeparatorExpression) & ((item j of projectTodoIds) as text) & \(AppleScriptText.recordSeparatorExpression)
+            set end of output to {"project", (item j of projectNames) as text, (item j of projectTodoIds) as text}
         end repeat
         repeat with j from 1 to count of areaNames
-            set output to output & "area" & \(AppleScriptText.fieldSeparatorExpression) & (item j of areaNames) & \(AppleScriptText.fieldSeparatorExpression) & ((item j of areaTodoIds) as text) & \(AppleScriptText.recordSeparatorExpression)
+            set end of output to {"area", (item j of areaNames) as text, (item j of areaTodoIds) as text}
         end repeat
         set AppleScript's text item delimiters to savedDelimiters
         return output
@@ -645,12 +645,9 @@ public actor ThingsManager {
     """
 
     /// Maps to-do id → project name and to-do id → area name from `todoContainersScript` output.
-    /// A record without exactly three fields is skipped, like the other parsers.
-    static func parseContainers(_ output: String) -> (project: [String: String], area: [String: String]) {
+    static func parseContainers(_ output: String) throws -> (project: [String: String], area: [String: String]) {
         var project: [String: String] = [:], area: [String: String] = [:]
-        for record in output.components(separatedBy: AppleScriptText.recordSeparator) where !record.isEmpty {
-            let parts = record.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count == 3, !parts[1].isEmpty else { continue }
+        for parts in try records(in: output, fieldCount: 3) where !parts[1].isEmpty {
             for todoID in parts[2].split(separator: ",").map(String.init) {
                 if parts[0] == "project" { project[todoID] = parts[1] } else if parts[0] == "area" { area[todoID] = parts[1] }
             }
@@ -970,7 +967,7 @@ public actor ThingsManager {
         let script = Self.areasScript
 
         let result = try await executeAppleScript(script)
-        return parseAreasFromOutput(result)
+        return try parseAreasFromOutput(result)
     }
 
     // MARK: - Area Operations
@@ -1048,7 +1045,7 @@ public actor ThingsManager {
         let script = Self.tagsScript
 
         let result = try await executeAppleScript(script)
-        return parseTagsFromOutput(result)
+        return try parseTagsFromOutput(result)
     }
 
     // MARK: - Tag Operations
@@ -1239,17 +1236,18 @@ public actor ThingsManager {
         let script = Self.selectedTodosScript
 
         let result = try await executeAppleScript(script)
-        return parseTodosFromOutput(result)
+        return try parseTodosFromOutput(result)
     }
 
     /// The selection, read once and then item by item. `selected to dos` changes with the user's
     /// clicks, so the bulk reads `todosScript` uses would each see a possibly different selection
     /// and could pair one to-do's id with another's name; a bulk read on the snapshot list fails
     /// (-1728), so its items are read one at a time. Empty dates are tested for, not coerced
-    /// (issue 6).
+    /// (issue 6). The values are read before `as text`, because `(status of t) as text` can ask Things 3
+    /// itself for the text.
     static let selectedTodosScript = """
     tell application "Things3"
-        set output to ""
+        set output to {}
         set selectedItems to selected to dos
         repeat with t in selectedItems
             set dueValue to due date of t
@@ -1269,7 +1267,8 @@ public actor ThingsManager {
             try
                 set areaStr to name of area of t
             end try
-            set output to output & (id of t) & \(AppleScriptText.fieldSeparatorExpression) & (name of t) & \(AppleScriptText.fieldSeparatorExpression) & (notes of t) & \(AppleScriptText.fieldSeparatorExpression) & (status of t) & \(AppleScriptText.fieldSeparatorExpression) & (tag names of t) & \(AppleScriptText.fieldSeparatorExpression) & dueStr & \(AppleScriptText.fieldSeparatorExpression) & schedStr & \(AppleScriptText.fieldSeparatorExpression) & compStr & \(AppleScriptText.fieldSeparatorExpression) & projStr & \(AppleScriptText.fieldSeparatorExpression) & areaStr & \(AppleScriptText.recordSeparatorExpression)
+            set v to {id of t, name of t, notes of t, status of t, tag names of t}
+            set end of output to {(item 1 of v) as text, (item 2 of v) as text, (item 3 of v) as text, (item 4 of v) as text, (item 5 of v) as text, dueStr as text, schedStr as text, compStr as text, projStr as text, areaStr as text}
         end repeat
         return output
     end tell
@@ -1289,7 +1288,7 @@ public actor ThingsManager {
 
         // A project or area lists open to-dos only, so names come from the container lists (issue 6).
         let script = Self.todosScript(collection: "to dos of \(projectRef)", readContainers: false)
-        return try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(script)))
+        return try await withContainerNames(try parseTodosFromOutput(await executeAppleScript(script)))
     }
 
     public func getTodosInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Todo] {
@@ -1304,7 +1303,7 @@ public actor ThingsManager {
 
         // A project or area lists open to-dos only, so names come from the container lists (issue 6).
         let script = Self.todosScript(collection: "to dos of \(areaRef)", readContainers: false)
-        return try await withContainerNames(parseTodosFromOutput(try await executeAppleScript(script)))
+        return try await withContainerNames(try parseTodosFromOutput(await executeAppleScript(script)))
     }
 
     public func getProjectsInArea(areaId: String? = nil, areaName: String? = nil) async throws -> [Project] {
@@ -1320,7 +1319,7 @@ public actor ThingsManager {
         let script = Self.projectsScript(areaRef: areaRef)
 
         let result = try await executeAppleScript(script)
-        return parseProjectsFromOutput(result)
+        return try parseProjectsFromOutput(result)
     }
 
     // MARK: - Helper Methods
@@ -1368,15 +1367,24 @@ public actor ThingsManager {
         return (date.statements(settingVariable: "dueDateValue") + "\n", "set due date of \(varName) to dueDateValue")
     }
 
-    private func parseTodosFromOutput(_ output: String) -> [Todo] {
-        guard !output.isEmpty else { return [] }
+    /// The fields of each record in the output of a read script. A record without exactly
+    /// `fieldCount` fields is an error: it is not read with shifted fields, and not left out without
+    /// a word (issue 23).
+    private static func records(in output: String, fieldCount: Int) throws -> [[String]] {
+        var records = output.components(separatedBy: AppleScriptText.recordSeparator)
+        if records.last == "" { records.removeLast() }  // the separator after the last record
+        return try records.map { record in
+            let fields = record.components(separatedBy: AppleScriptText.fieldSeparator)
+            guard fields.count == fieldCount else {
+                throw ThingsError.scriptError("Things 3 returned a record with \(fields.count) fields instead of \(fieldCount)")
+            }
+            return fields
+        }
+    }
 
-        let todoStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
-        return todoStrings.compactMap { todoString -> Todo? in
-            let parts = todoString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count == 10 else { return nil }  // exact: a shifted record is dropped (issue 9)
-
-            return Todo(
+    private func parseTodosFromOutput(_ output: String) throws -> [Todo] {
+        try Self.records(in: output, fieldCount: 10).map { parts in
+            Todo(
                 id: parts[0],
                 name: parts[1],
                 notes: parts[2].isEmpty ? nil : parts[2],
@@ -1391,15 +1399,9 @@ public actor ThingsManager {
         }
     }
 
-    private func parseProjectsFromOutput(_ output: String) -> [Project] {
-        guard !output.isEmpty else { return [] }
-
-        let projectStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
-        return projectStrings.compactMap { projectString -> Project? in
-            let parts = projectString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count == 7 else { return nil }  // exact: a shifted record is dropped (issue 9)
-
-            return Project(
+    private func parseProjectsFromOutput(_ output: String) throws -> [Project] {
+        try Self.records(in: output, fieldCount: 7).map { parts in
+            Project(
                 id: parts[0],
                 name: parts[1],
                 notes: parts[2].isEmpty ? nil : parts[2],
@@ -1411,15 +1413,9 @@ public actor ThingsManager {
         }
     }
 
-    private func parseAreasFromOutput(_ output: String) -> [Area] {
-        guard !output.isEmpty else { return [] }
-
-        let areaStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
-        return areaStrings.compactMap { areaString -> Area? in
-            let parts = areaString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count == 3 else { return nil }  // exact: a shifted record is dropped (issue 9)
-
-            return Area(
+    private func parseAreasFromOutput(_ output: String) throws -> [Area] {
+        try Self.records(in: output, fieldCount: 3).map { parts in
+            Area(
                 id: parts[0],
                 name: parts[1],
                 tagNames: parts[2].isEmpty ? [] : parts[2].components(separatedBy: ", ")
@@ -1427,15 +1423,9 @@ public actor ThingsManager {
         }
     }
 
-    private func parseTagsFromOutput(_ output: String) -> [Tag] {
-        guard !output.isEmpty else { return [] }
-
-        let tagStrings = output.components(separatedBy: AppleScriptText.recordSeparator).filter { !$0.isEmpty }
-        return tagStrings.compactMap { tagString -> Tag? in
-            let parts = tagString.components(separatedBy: AppleScriptText.fieldSeparator)
-            guard parts.count == 3 else { return nil }  // exact: id, name, parent (issue 9)
-
-            return Tag(
+    private func parseTagsFromOutput(_ output: String) throws -> [Tag] {
+        try Self.records(in: output, fieldCount: 3).map { parts in
+            Tag(
                 id: parts[0],
                 name: parts[1],
                 parentTagName: parts[2].isEmpty ? nil : parts[2]

@@ -59,6 +59,36 @@ enum AppleScriptRunner {
             return .failure(.scriptError(errorMessage))
         }
 
-        return .success(result.stringValue ?? "")
+        return output(of: result)
+    }
+
+    /// The result of a script as text. A list, which must hold records (each a list of texts), becomes the
+    /// fields and records that the parsers of `ThingsManager` read; any other result is its text, or "".
+    private static func output(of result: NSAppleEventDescriptor) -> Result<String, ThingsError> {
+        guard result.descriptorType == typeAEList else { return .success(result.stringValue ?? "") }
+        var output = ""
+        for record in items(of: result) {
+            guard record.descriptorType == typeAEList else { return .failure(unreadable) }
+            let fields = items(of: record).compactMap(text(of:))
+            guard fields.count == record.numberOfItems else { return .failure(unreadable) }
+            output += fields.joined(separator: AppleScriptText.fieldSeparator) + AppleScriptText.recordSeparator
+        }
+        return .success(output)
+    }
+
+    private static let unreadable = ThingsError.scriptError("The script returned a record that is not a list of texts")
+
+    private static func items(of list: NSAppleEventDescriptor) -> [NSAppleEventDescriptor] {
+        (0..<list.numberOfItems).compactMap { list.atIndex($0 + 1) }
+    }
+
+    /// The text of a value, without the characters that separate fields and records (issue 23), or nil
+    /// when the value is not text. Decoded here because `stringValue` leaves out U+FEFF at the start.
+    private static func text(of value: NSAppleEventDescriptor) -> String? {
+        guard value.descriptorType == typeUnicodeText else { return nil }
+        let units = value.data.withUnsafeBytes { bytes in
+            stride(from: 0, to: bytes.count - 1, by: 2).map { bytes.loadUnaligned(fromByteOffset: $0, as: UInt16.self) }
+        }
+        return AppleScriptText.withoutSeparators(String(decoding: units, as: UTF16.self))
     }
 }
