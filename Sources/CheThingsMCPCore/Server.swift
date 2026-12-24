@@ -929,6 +929,10 @@ public class CheThingsMCPServer {
     /// Note: `internal` visibility for testing
     func executeToolCall(_ params: CallTool.Parameters) async -> CallTool.Result {
         do {
+            if let tool = tools.first(where: { $0.name == params.name }) {
+                try ToolArguments.check(params.arguments ?? [:], against: tool.inputSchema)
+            }
+
             let result: String
             switch params.name {
             // List Access
