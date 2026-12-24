@@ -55,7 +55,7 @@ If you registered the binary yourself before (Option B), remove that registratio
 
 #### Option B: Register the binary yourself
 
-> ⚠️ **This binary never updates itself, and nothing tells you when a fix is released.** To update it, run the `rm`, `curl` and `chmod` lines again and restart Claude Code. `~/bin/CheThingsMCP --version` prints the version that you have; the newest one is on the [releases page](https://github.com/PsychQuant/che-things-mcp/releases/latest).
+> ⚠️ **This binary never updates itself, and nothing tells you when a fix is released.** To update it, run the `rm`, `curl` and `chmod` lines again and restart the program that uses it: Claude Code, or Claude Desktop (quit it and open it again; closing the window is not enough). `~/bin/CheThingsMCP --version` prints the version that you have; the newest one is on the [releases page](https://github.com/PsychQuant/che-things-mcp/releases/latest).
 
 ```bash
 # Create ~/bin if it doesn't exist
@@ -116,7 +116,7 @@ Some operations (like checklist management) require a Things3 auth token.
 
 ### Storing it (releases after v1.7.1)
 
-Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return. What comes after a line break is ignored.
+Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return. What comes after a line break is ignored. Do not type the token after the command: it then stores nothing, and the token stays in the shell history.
 
 ```bash
 ~/bin/CheThingsMCP --store-auth-token
@@ -301,7 +301,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 | `move_todos_batch` | Move multiple to-dos to a different list/project |
 | `update_todos_batch` | Update multiple to-dos |
 
-A value of the wrong type refuses the whole call: the error names its place, and no item is handled. Otherwise batch operations return detailed results:
+A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results:
 ```json
 {
   "total": 3,

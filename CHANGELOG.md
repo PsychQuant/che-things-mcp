@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`set_auth_token` no longer replaces a token** (#15). A client could swap the token that the server uses, at any time and without a question. The tool now stores a token only while there is none; otherwise it fails, changes nothing, and says how the user changes the token.
 
 ### Added
-- **The auth token can stay in the macOS keychain** (#18). It could only come from the environment variable `THINGS3_AUTH_TOKEN`, and what `set_auth_token` set was gone after a restart, so everyone who needed the token was led to the installation that never updates. `CheThingsMCP --store-auth-token` asks for it in a terminal, without showing it, and stores or replaces it; `set_auth_token` stores the first one, and refuses a text that is empty or has a space or a control character inside. The environment variable still goes first. The keychain is read when a checklist tool, `set_auth_token` or `check_auth_status` needs the token, not at the start, and the server never lets macOS show a dialog for it. When macOS refuses the real keychain has not been measured.
+- **The auth token can stay in the macOS keychain** (#18). It could only come from the environment variable `THINGS3_AUTH_TOKEN`, and what `set_auth_token` set was gone after a restart, so everyone who needed the token was led to the installation that never updates. `CheThingsMCP --store-auth-token` asks for it in a terminal, without showing it, and stores or replaces it; with any other text on the command line it stores nothing and says so (#34); `set_auth_token` stores the first one, and refuses a text that is empty or has a space or a control character inside. The environment variable still goes first. The keychain is read when a checklist tool, `set_auth_token` or `check_auth_status` needs the token, not at the start, and the server never lets macOS show a dialog for it. When macOS refuses the real keychain has not been measured.
 - `check_auth_status` says where the token comes from: `source` is `environment`, `keychain`, `none`, or `unknown` when the keychain cannot be read. A checklist tool then fails with the reason instead of sending a URL without the token.
 
 ### Fixed
@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`get_projects_in_area` now works** (#6, #14). It used `projects of <area>`, which current Things rejects for every area (`-1728`). It now lists all projects in one read and keeps the ones in that area; a missing area is still an error. When that read leaves out a project that has an area, both project tools read the areas project by project, as before.
 
 ### Changed
-- **The README recommends the plugin for Claude Code** (#18), and says that a binary you register yourself never updates and how to update it. Links point to `PsychQuant/che-things-mcp`.
+- **The README recommends the plugin for Claude Code** (#18), and says that a binary you register yourself never updates and how to update it, for Claude Desktop too (#33). Links point to `PsychQuant/che-things-mcp`.
 - **`get_todos_in_area` no longer lists the projects of the area** (#16). Things 3 counts a project as a to-do of its area, so the tool returned both; over seven areas, 29 of the 39 items it returned were projects. Use `get_projects_in_area` for the projects. When the ids of the projects cannot be read, the call fails instead of returning projects as to-dos.
 
 ### Performance
