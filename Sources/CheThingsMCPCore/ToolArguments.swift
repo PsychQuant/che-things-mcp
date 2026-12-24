@@ -31,7 +31,7 @@ enum ToolArguments {
             }
         default:
             let expected = ["string": "text", "boolean": "true or false", "array": "a list", "object": "an object"]
-            throw ThingsError.invalidParameter("\(place) must be \(expected[type] ?? type), not \(description(of: value))")
+            throw ThingsError.invalidParameter("\(place) must be \(expected[type] ?? type), not \(description(of: value)). The whole call was refused; nothing was done.")
         }
     }
 
@@ -42,7 +42,7 @@ enum ToolArguments {
         case .int, .double: return "a number"
         case .string: return "text"
         // The MCP library decodes a text to binary data when it takes it for a data: URL.
-        case .data: return "binary data (text that begins with \"data:\" and has a comma arrives as that; begin it in another way)"
+        case .data: return "binary data (most text that begins with \"data:\" and has a comma arrives as that; begin it in another way)"
         case .array: return "a list"
         case .object: return "an object"
         }

@@ -53,11 +53,14 @@ final class ToolCallTests: XCTestCase {
 
     // MARK: - Argument types (issue 20)
 
+    /// `ending` is what the type check adds to its errors (issue 29); an error from elsewhere does not have it.
     private func assertRefused(_ tool: String, _ json: String, _ message: String,
+                               ending: String = "The whole call was refused; nothing was done.",
                                file: StaticString = #filePath, line: UInt = #line) async throws {
         let reply = try await call(tool, json)
         XCTAssertTrue(reply.isError, "\(tool) \(json) was accepted: \(reply.text)", file: file, line: line)
         XCTAssertTrue(reply.text.hasPrefix("Error: Invalid parameter: \(message)"), reply.text, file: file, line: line)
+        XCTAssertTrue(reply.text.hasSuffix(ending), reply.text, file: file, line: line)
         XCTAssertTrue(reply.probe.scripts.isEmpty && reply.probe.urls.isEmpty, "\(tool) \(json) reached Things", file: file, line: line)
     }
 
@@ -90,11 +93,17 @@ final class ToolCallTests: XCTestCase {
         }
     }
 
+    // spectra-scenario: tool-arguments / A value has another type than the schema / the description of the tool
+    func testTheDescriptionOfTheBatchToolSaysThatTheWholeCallIsRefused() throws {
+        let tool = try XCTUnwrap(CheThingsMCPServer.defineTools().first { $0.name == "create_todos_batch" })
+        XCTAssertTrue(tool.description?.contains("a value of the wrong type refuses the whole call") ?? false, tool.description ?? "")
+    }
+
     // spectra-scenario: tool-arguments / A value has another type than the schema / a text that the library takes for a data URL
     func testATextThatTheLibraryTakesForADataURLIsRefusedNotSkipped() async throws {
         for notes in ["data:text/plain,hello", "data: age, sex and income"] {
             try await assertRefused("update_todo", #"{"id": "\#(Self.id)", "notes": "\#(notes)"}"#,
-                                    "notes must be text, not binary data (text that begins with \"data:\" and has a comma arrives as that; begin it in another way)")
+                                    "notes must be text, not binary data (most text that begins with \"data:\" and has a comma arrives as that; begin it in another way)")
         }
         let reply = try await call("update_todo", #"{"id": "\#(Self.id)", "notes": "see data:text/plain,hello"}"#)
         XCTAssertFalse(reply.isError, reply.text)
@@ -106,7 +115,7 @@ final class ToolCallTests: XCTestCase {
         XCTAssertFalse(created.isError, created.text)
         XCTAssertEqual(created.probe.scripts.count, 1)
         XCTAssertFalse(created.probe.scripts.joined().contains("due date"))
-        try await assertRefused("add_todo", #"{"name": null, "project": ""}"#, "name is required")
+        try await assertRefused("add_todo", #"{"name": null, "project": ""}"#, "name is required", ending: "name is required")
         try await assertRefused("update_todo", #"{"id": "\#(Self.id)", "tags": [null]}"#, "tags[0] must be text, not null")
         let batch = try await call("create_todos_batch", #"{"items": [{"name": "a", "project": null, "due_date": null}]}"#)
         XCTAssertTrue(batch.text.contains(#""succeeded" : 1"#), batch.text)

@@ -301,7 +301,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 | `move_todos_batch` | Move multiple to-dos to a different list/project |
 | `update_todos_batch` | Update multiple to-dos |
 
-Batch operations return detailed results:
+A value of the wrong type refuses the whole call: the error names its place, and no item is handled. Otherwise batch operations return detailed results:
 ```json
 {
   "total": 3,

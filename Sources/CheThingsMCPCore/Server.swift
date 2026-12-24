@@ -723,7 +723,7 @@ public class CheThingsMCPServer {
             // === Batch Operations (5) ===
             Tool(
                 name: "create_todos_batch",
-                description: "Create multiple to-dos in a single operation. Returns detailed results for each item including successes and failures.",
+                description: "Create multiple to-dos in a single operation. Returns detailed results for each item including successes and failures, but a value of the wrong type refuses the whole call: no item is created.",
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([
