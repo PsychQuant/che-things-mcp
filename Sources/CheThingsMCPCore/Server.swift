@@ -5,12 +5,19 @@ import MCP
 public class CheThingsMCPServer {
     private let server: Server
     private let transport: StdioTransport
-    private let thingsManager = ThingsManager()
+    private let thingsManager: ThingsManager
 
     /// All available tools
     private let tools: [Tool]
 
-    public init() async throws {
+    public convenience init() async throws {
+        try await self.init(thingsManager: ThingsManager())
+    }
+
+    /// Note: `internal` visibility for testing, with a manager that has stand-ins for Things 3
+    init(thingsManager: ThingsManager) async throws {
+        self.thingsManager = thingsManager
+
         // Define all tools
         tools = Self.defineTools()
 
@@ -919,7 +926,8 @@ public class CheThingsMCPServer {
 
     // MARK: - Tool Execution
 
-    private func executeToolCall(_ params: CallTool.Parameters) async -> CallTool.Result {
+    /// Note: `internal` visibility for testing
+    func executeToolCall(_ params: CallTool.Parameters) async -> CallTool.Result {
         do {
             let result: String
             switch params.name {
@@ -1454,7 +1462,7 @@ public class CheThingsMCPServer {
         return """
         {
             "success": true,
-            "message": "To-do moved to \(destination)"
+            "message": \(try jsonText("To-do moved to \(destination)"))
         }
         """
     }
@@ -1471,7 +1479,7 @@ public class CheThingsMCPServer {
         return """
         {
             "success": true,
-            "message": "Project moved to area '\(toArea)'"
+            "message": \(try jsonText("Project moved to area '\(toArea)'"))
         }
         """
     }
@@ -1521,7 +1529,7 @@ public class CheThingsMCPServer {
         return """
         {
             "success": true,
-            "message": "'\(name)' list is now visible in Things 3"
+            "message": \(try jsonText("'\(name)' list is now visible in Things 3"))
         }
         """
     }
@@ -1836,6 +1844,13 @@ public class CheThingsMCPServer {
     }
 
     // MARK: - JSON Formatting Helpers
+
+    /// `text` as a JSON string with its quotes, for a reply that quotes a name (issue 25).
+    private func jsonText(_ text: String) throws -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .withoutEscapingSlashes
+        return String(decoding: try encoder.encode(text), as: UTF8.self)
+    }
 
     private func formatTodosAsJSON(_ todos: [Todo]) -> String {
         let encoder = JSONEncoder()
