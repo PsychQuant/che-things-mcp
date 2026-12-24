@@ -25,9 +25,8 @@ final class ScriptCompileTests: XCTestCase {
             runScript: { script in recorder.scripts.append(script); return "" },
             openURL: { _ in })
         let id = "57BMhr9XYnzqypyo1uWFfY"
-        // Hostile text in every text field, including a line break. Date fields use parseable values:
-        // AppleScript evaluates `date "…"` at compile time, so an unparseable date fails to compile by
-        // design (the escaping of such strings is covered by ScriptLiteralTests).
+        // Hostile text in every text field, including a line break. Date fields use real dates: any
+        // other text is refused before a script is built (AppleScriptDateTests).
         let text = "x\" & y \\ z|||w###v\nsecond line"
         let cases: [(String, (ThingsManager) async throws -> Void)] = [
             ("getInbox", { _ = try await $0.getInbox() }),
@@ -49,7 +48,7 @@ final class ScriptCompileTests: XCTestCase {
             ("getProjectsInArea(name)", { _ = try await $0.getProjectsInArea(areaName: text) }),
             ("addTodo", { _ = try await $0.addTodo(name: text, notes: text, dueDate: "2026-10-19", tags: [text],
                                                    listName: text, projectName: text, areaName: text, when: "tomorrow") }),
-            ("addProject", { _ = try await $0.addProject(name: text, notes: text, tags: [text], areaName: text, when: "today") }),
+            ("addProject", { _ = try await $0.addProject(name: text, notes: text, tags: [text], areaName: text, when: "2027-04-12") }),
             ("updateTodo", { try await $0.updateTodo(id: id, name: text, notes: text, dueDate: "2026-10-19", tags: [text], when: "2026-10-20") }),
             ("updateProject", { try await $0.updateProject(id: id, name: text, notes: text, tags: [text]) }),
             ("completeTodo", { try await $0.completeTodo(id: id) }),

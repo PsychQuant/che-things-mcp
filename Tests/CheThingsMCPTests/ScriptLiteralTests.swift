@@ -1,8 +1,8 @@
 import XCTest
 @testable import CheThingsMCPCore
 
-/// Issue 9: free-text values that are not ids — tags, date strings that do not parse, list
-/// names that are not built-in lists — must reach the script as escaped string literals. The
+/// Issue 9: free-text values that are not ids — tags, list names that are not built-in lists —
+/// must reach the script as escaped string literals. The
 /// stand-in runner records the generated script and stops before anything reaches Things.
 final class ScriptLiteralTests: XCTestCase {
 
@@ -40,11 +40,6 @@ final class ScriptLiteralTests: XCTestCase {
         assertOnlyEscaped(await scripts { try await $0.updateProject(id: Self.id, tags: tags) })
         assertOnlyEscaped(await scripts { _ = try await $0.addArea(name: "n", tags: tags) })
         assertOnlyEscaped(await scripts { try await $0.updateArea(id: Self.id, tags: tags) })
-    }
-
-    func testUnparsedDateStringsAreEscaped() async {
-        assertOnlyEscaped(await scripts { try await $0.updateTodo(id: Self.id, dueDate: Self.hostile) })
-        assertOnlyEscaped(await scripts { try await $0.updateTodo(id: Self.id, when: Self.hostile) })
     }
 
     func testListNamesThatAreNotBuiltInAreEscaped() async {

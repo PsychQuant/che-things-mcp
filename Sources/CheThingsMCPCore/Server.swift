@@ -120,7 +120,7 @@ public class CheThingsMCPServer {
                         ]),
                         "due_date": .object([
                             "type": .string("string"),
-                            "description": .string("Optional due date (e.g., '2024-12-25')")
+                            "description": .string("Optional due date as YYYY-MM-DD (e.g., '2024-12-25')")
                         ]),
                         "tags": .object([
                             "type": .string("array"),
@@ -141,7 +141,7 @@ public class CheThingsMCPServer {
                         ]),
                         "when": .object([
                             "type": .string("string"),
-                            "description": .string("Schedule: 'today', 'tomorrow', 'evening', 'anytime', 'someday', or a date string")
+                            "description": .string("Schedule: 'today', 'tomorrow', 'evening', 'anytime', 'someday', or a date as YYYY-MM-DD")
                         ])
                     ]),
                     "required": .array([.string("name"), .string("project")])
@@ -168,7 +168,7 @@ public class CheThingsMCPServer {
                         ]),
                         "due_date": .object([
                             "type": .string("string"),
-                            "description": .string("New due date")
+                            "description": .string("New due date as YYYY-MM-DD")
                         ]),
                         "tags": .object([
                             "type": .string("array"),
@@ -177,7 +177,7 @@ public class CheThingsMCPServer {
                         ]),
                         "when": .object([
                             "type": .string("string"),
-                            "description": .string("Reschedule: 'today', 'tomorrow', 'anytime', 'someday', or date")
+                            "description": .string("Reschedule: 'today', 'tomorrow', 'anytime', 'someday', or a date as YYYY-MM-DD")
                         ])
                     ]),
                     "required": .array([.string("id")])
@@ -260,7 +260,7 @@ public class CheThingsMCPServer {
                         ]),
                         "when": .object([
                             "type": .string("string"),
-                            "description": .string("Schedule: 'today', 'anytime', 'someday', or date")
+                            "description": .string("Schedule: 'today', 'anytime', 'someday', or a date as YYYY-MM-DD")
                         ])
                     ]),
                     "required": .array([.string("name")])
@@ -722,7 +722,7 @@ public class CheThingsMCPServer {
                     "properties": .object([
                         "items": .object([
                             "type": .string("array"),
-                            "description": .string("Array of to-do objects to create. Each object requires: name, project (use \"\" if none). Optional: notes, due_date, tags, list, area, when"),
+                            "description": .string("Array of to-do objects to create. Each object requires: name, project (use \"\" if none). Optional: notes, due_date, tags, list, area, when. Dates as YYYY-MM-DD"),
                             "items": .object([
                                 "type": .string("object"),
                                 "properties": .object([
@@ -811,7 +811,7 @@ public class CheThingsMCPServer {
                     "properties": .object([
                         "updates": .object([
                             "type": .string("array"),
-                            "description": .string("Array of update objects. Each must have 'id' and any fields to update: name, notes, due_date, tags, when"),
+                            "description": .string("Array of update objects. Each must have 'id' and any fields to update: name, notes, due_date, tags, when. Dates as YYYY-MM-DD"),
                             "items": .object([
                                 "type": .string("object"),
                                 "properties": .object([

@@ -649,6 +649,10 @@ public actor ThingsManager {
         areaName: String? = nil,
         when: String? = nil  // "today", "tomorrow", "evening", "anytime", "someday", or date string
     ) async throws -> Todo {
+        // Dates first: an unreadable one fails before any script runs (issue 7)
+        let due = try dueDate.map { try settingDueDate("newTodo", $0) }
+        let schedule = try when.map { try scheduling("newTodo", $0) }
+
         // Validate project exists before attempting to create todo
         if let projectName = projectName {
             let checkScript = """
@@ -698,24 +702,10 @@ public actor ThingsManager {
             }
         }
 
-        // Build due date statement with proper date parsing
-        let dueDateStatement: String
-        if let dueDate = dueDate {
-            dueDateStatement = "set due date of newTodo to \(formatDateForAppleScript(dueDate))"
-        } else {
-            dueDateStatement = ""
-        }
-
-        // Build post-create statements
-        if let when = when {
-            postCreateStatements.append(getWhenStatement("newTodo", when))
-        }
-        if !dueDateStatement.isEmpty {
-            postCreateStatements.append(dueDateStatement)
-        }
+        postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }
 
         let script = """
-        tell application "Things3"
+        \(schedule?.setup ?? "")\(due?.setup ?? "")tell application "Things3"
             set newTodo to make new to do with properties {\(properties)}
             \(postCreateStatements.joined(separator: "\n            "))
             return id of newTodo
@@ -746,6 +736,7 @@ public actor ThingsManager {
         areaName: String? = nil,
         when: String? = nil
     ) async throws -> Project {
+        let schedule = try when.map { try scheduling("newProject", $0) }
         var properties = "name:\"\(escapeForAppleScript(name))\""
 
         if let notes = notes {
@@ -762,12 +753,12 @@ public actor ThingsManager {
         if let areaName = areaName {
             postCreateStatements.append("move newProject to area \"\(escapeForAppleScript(areaName))\"")
         }
-        if let when = when {
-            postCreateStatements.append(getWhenStatement("newProject", when))
+        if let schedule {
+            postCreateStatements.append(schedule.statement)
         }
 
         let script = """
-        tell application "Things3"
+        \(schedule?.setup ?? "")tell application "Things3"
             set newProject to make new project with properties {\(properties)}
             \(postCreateStatements.joined(separator: "\n            "))
             return id of newProject
@@ -809,19 +800,16 @@ public actor ThingsManager {
         if let tags = tags {
             updates.append("set tag names of targetTodo to \(AppleScriptText.literal(tags.joined(separator: ", ")))")
         }
-        if let dueDate = dueDate {
-            updates.append("set due date of targetTodo to \(formatDateForAppleScript(dueDate))")
-        }
-        if let when = when {
-            updates.append(getWhenStatement("targetTodo", when))
-        }
+        let due = try dueDate.map { try settingDueDate("targetTodo", $0) }
+        let schedule = try when.map { try scheduling("targetTodo", $0) }
+        updates += [due?.statement, schedule?.statement].compactMap { $0 }
 
         guard !updates.isEmpty else {
             throw ThingsError.invalidParameter("No updates specified")
         }
 
         let script = """
-        tell application "Things3"
+        \(due?.setup ?? "")\(schedule?.setup ?? "")tell application "Things3"
             set targetTodo to to do id "\(id)"
             \(updates.joined(separator: "\n            "))
         end tell
@@ -1329,97 +1317,34 @@ public actor ThingsManager {
         AppleScriptText.escape(string)
     }
 
-    /// Returns an AppleScript statement to schedule an item
-    /// Uses the `schedule <item> for <date>` command (activation date is read-only)
+    /// The AppleScript that schedules an item: `setup` goes before the `tell` block, `statement` into it.
+    /// Uses the `schedule <item> for <date>` command (activation date is read-only).
     /// - Parameters:
     ///   - varName: The AppleScript variable name (e.g., "newTodo", "targetTodo")
-    ///   - when: The schedule value ("today", "tomorrow", "anytime", "someday", or a date string)
-    /// - Returns: Complete AppleScript statement for scheduling
-    private func getWhenStatement(_ varName: String, _ when: String) -> String {
-        switch when.lowercased() {
-        case "today":
-            // Schedule for current date
-            return "schedule \(varName) for (current date)"
+    ///   - when: "today", "tomorrow", "evening", "anytime", "someday", or a date
+    /// - Throws: `ThingsError.invalidParameter` when `when` is neither a keyword nor a date (issue 7)
+    private func scheduling(_ varName: String, _ when: String) throws -> (setup: String, statement: String) {
+        switch when.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "today", "evening":
+            // Things 3 "evening" is a UI concept; it is scheduled for today
+            return ("", "schedule \(varName) for (current date)")
         case "tomorrow":
-            // Schedule for tomorrow
-            return "schedule \(varName) for ((current date) + 1 * days)"
-        case "evening":
-            // Note: Things 3 "evening" is a UI concept, schedule for today
-            return "schedule \(varName) for (current date)"
+            return ("", "schedule \(varName) for ((current date) + 1 * days)")
         case "anytime":
             // Move to Anytime list (clears schedule)
-            return "move \(varName) to \(getListReference("Anytime"))"
+            return ("", "move \(varName) to \(getListReference("Anytime"))")
         case "someday":
-            // Move to Someday list
-            return "move \(varName) to \(getListReference("Someday"))"
+            return ("", "move \(varName) to \(getListReference("Someday"))")
         default:
-            // Try to parse as date and schedule
-            if let date = parseDate(when) {
-                let formatter = DateFormatter()
-                formatter.locale = Locale(identifier: "en_US_POSIX")
-                formatter.dateFormat = "yyyy-MM-dd"
-                return "schedule \(varName) for date \"\(formatter.string(from: date))\""
-            }
-            // Fallback: try original string as date
-            return "schedule \(varName) for date \(AppleScriptText.literal(when))"
+            let date = try AppleScriptDate.required(when, parameter: "when")
+            return (date.statements(settingVariable: "whenDateValue") + "\n", "schedule \(varName) for whenDateValue")
         }
     }
 
-    /// Formats a date string for AppleScript's `date "..."` syntax
-    /// Parses various date formats and outputs in a locale-independent format
-    private func formatDateForAppleScript(_ dateString: String) -> String {
-        if let date = parseDate(dateString) {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            return "date \"\(formatter.string(from: date))\""
-        }
-        // Fallback: use original string (may fail for non-English locales)
-        return "date \(AppleScriptText.literal(dateString))"
-    }
-
-    /// Parse date string using NSDataDetector (locale-independent, supports all system languages)
-    private func parseDate(_ string: String) -> Date? {
-        // 1. Try ISO8601 format first (most reliable)
-        let isoFormatter = ISO8601DateFormatter()
-        isoFormatter.formatOptions = [.withFullDate]
-        if let date = isoFormatter.date(from: string) {
-            return date
-        }
-
-        // 2. Try common formats with POSIX locale (for explicit formats like yyyy-MM-dd)
-        let commonFormats = ["yyyy-MM-dd", "yyyy/MM/dd", "MM/dd/yyyy", "dd/MM/yyyy"]
-        for format in commonFormats {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = format
-            if let date = formatter.date(from: string) {
-                return date
-            }
-        }
-
-        // 3. Try current locale's natural date parsing (handles all localized formats)
-        let localFormatter = DateFormatter()
-        localFormatter.locale = Locale.current
-        for style in [DateFormatter.Style.short, .medium, .long, .full] {
-            localFormatter.dateStyle = style
-            localFormatter.timeStyle = .none
-            if let date = localFormatter.date(from: string) {
-                return date
-            }
-        }
-
-        // 4. Use NSDataDetector as final fallback (intelligent date detection)
-        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else {
-            return nil
-        }
-        let range = NSRange(string.startIndex..., in: string)
-        if let match = detector.firstMatch(in: string, options: [], range: range),
-           let date = match.date {
-            return date
-        }
-
-        return nil
+    /// The AppleScript that sets the due date of an item, in the two parts of `scheduling(_:_:)`.
+    private func settingDueDate(_ varName: String, _ dueDate: String) throws -> (setup: String, statement: String) {
+        let date = try AppleScriptDate.required(dueDate, parameter: "due_date")
+        return (date.statements(settingVariable: "dueDateValue") + "\n", "set due date of \(varName) to dueDateValue")
     }
 
     private func parseTodosFromOutput(_ output: String) -> [Todo] {
