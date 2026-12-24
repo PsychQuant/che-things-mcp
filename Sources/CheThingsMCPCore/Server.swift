@@ -920,8 +920,19 @@ public class CheThingsMCPServer {
             guard let self = self else {
                 return CallTool.Result(content: [.text("Server error")])
             }
-            return await self.executeToolCall(params)
+            return try await self.answer(params)
         }
+    }
+
+    /// Runs a tool call whose scripts share one waiting time, and throws when the client cancelled it:
+    /// a cancelled request gets no reply (issue 8). Note: `internal` visibility for testing
+    func answer(_ params: CallTool.Parameters,
+                limits: ScriptQueue.Limits = ScriptQueue.Limits()) async throws -> CallTool.Result {
+        let result = await ScriptQueue.Call.$current.withValue(ScriptQueue.Call(limits: limits)) {
+            await executeToolCall(params)
+        }
+        try Task.checkCancellation()
+        return result
     }
 
     // MARK: - Tool Execution

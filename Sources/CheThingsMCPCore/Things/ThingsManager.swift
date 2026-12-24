@@ -86,6 +86,10 @@ public enum ThingsError: Error, LocalizedError, Equatable {
     case thingsNotInstalled
     /// Things 3 is installed, but the application is not running (error -600).
     case thingsNotRunning
+    /// The request got no turn in time and never started (issue 8).
+    case notStarted
+    /// The request had started, but there was no answer in time (issue 8).
+    case resultUnknown
     case urlSchemeError(String)
     /// macOS refused to let this server send Apple events to Things 3 (error -1743).
     case automationNotAuthorized(binaryPath: String)
@@ -154,6 +158,16 @@ public enum ThingsError: Error, LocalizedError, Equatable {
             return "Things 3 is not installed. Please install it from the Mac App Store."
         case .thingsNotRunning:
             return "Things 3 is not running. Open Things 3, then retry the tool call."
+        case .notStarted:
+            return """
+            Not started, and nothing was done: Things 3 was still busy with an earlier request. \
+            Try again later.
+            """
+        case .resultUnknown:
+            return """
+            No answer from Things 3 in time. The request had already started, so if it changes something, \
+            the change may have been made or may still be made. Check in Things 3 before you try again.
+            """
         case .urlSchemeError(let message):
             return "URL Scheme error: \(message)"
         case .automationNotAuthorized(let binaryPath):
@@ -700,7 +714,12 @@ public actor ThingsManager {
                 return "found"
             end tell
             """
-            let checkResult = try await executeAppleScript(checkScript)
+            let checkResult: String
+            do {
+                checkResult = try await executeAppleScript(checkScript)
+            } catch ThingsError.resultUnknown {
+                throw ThingsError.notStarted  // only the question had started, not the to-do (issue 8)
+            }
             if checkResult.trimmingCharacters(in: .whitespacesAndNewlines) == "not_found" {
                 throw ThingsError.invalidParameter("Project '\(projectName)' not found")
             }

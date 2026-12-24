@@ -367,6 +367,17 @@ When creating or updating tasks:
 
 ---
 
+## When Things 3 Is Slow
+
+Requests to Things 3 run one at a time, in the order in which they arrive. A tool call does not wait without an end (releases after v1.7.1):
+
+- **Its turn does not come within 120 seconds**: the call fails with `Not started, and nothing was done`. You can try again.
+- **It has started, and there is no answer within 300 seconds, or Things 3 does not answer a single question within about 120 seconds**: the call fails and says that the change may have been made or may still be made. Check in Things 3 before you try again.
+
+In a batch, each item has its own error, and after one of these errors the items that are left are not started. When you cancel a call, what has not started is dropped; what is running goes on.
+
+---
+
 ## Requirements
 
 - macOS 13.0 (Ventura) or later

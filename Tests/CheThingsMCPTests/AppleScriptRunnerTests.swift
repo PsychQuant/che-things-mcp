@@ -137,6 +137,13 @@ final class AppleScriptRunnerTests: XCTestCase {
         }
     }
 
+    // spectra-scenario: script-turns / A started script gets no answer in time / an Apple Event that times out
+    func testAnAppleEventWithoutAnAnswerHasAnUnknownResult() async {
+        await assertThrows("error number -1712") { error in
+            XCTAssertEqual(error, .resultUnknown)
+        }
+    }
+
     func testOtherErrorsKeepTheirMessage() async {
         await assertThrows(#"error "Can't make the list into a record." number -1700"#) { error in
             XCTAssertEqual(error, .scriptError("Can't make the list into a record."))
