@@ -218,11 +218,14 @@ included: `date "2027-04-12"` is 18 October 2017 with region Germany (#7). Build
 numbers, before the `tell` block:
 ```applescript
 set dueDateValue to current date
+set time of dueDateValue to 12 * hours  -- noon exists on every day, midnight does not
 set day of dueDateValue to 1      -- first, so that a short month does not roll over
 set year of dueDateValue to 2027
 set month of dueDateValue to 4
 set day of dueDateValue to 12
 set time of dueDateValue to 0
+-- where the clocks skip midnight, the line above goes back to 23:00 of the day before
+if day of dueDateValue is not 12 then set dueDateValue to dueDateValue + 12 * hours
 tell application "Things3"
     set due date of myTodo to dueDateValue
 end tell

@@ -84,22 +84,60 @@ final class AppleScriptDateTests: XCTestCase {
             let day = try XCTUnwrap(calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])))
             for region in Locale.availableIdentifiers {
                 formatter.locale = Locale(identifier: region)
-                for (date, time) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none)] {
-                    formatter.dateStyle = date
-                    formatter.timeStyle = time
-                    let written = formatter.string(from: day)
-                    // As macOS writes it, and with its spaces typed anew: many regions write a no-break space.
-                    for input in Set([written, Self.replacingSpaces(in: written, with: " "), Self.replacingSpaces(in: written, with: "\u{A0}")]) {
-                        XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: formatter.locale)),
-                                       parts.map(String.init).joined(separator: "-"), "\(input.debugDescription), \(region)")
-                    }
+                formatter.dateStyle = .full
+                formatter.timeStyle = .medium
+                let written = formatter.string(from: day)
+                // As macOS writes it, and with its spaces typed anew: many regions write a no-break space.
+                for input in Set([written, Self.replacingSpaces(in: written, with: " "), Self.replacingSpaces(in: written, with: "\u{A0}")]) {
+                    XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: formatter.locale)),
+                                   parts.map(String.init).joined(separator: "-"), "\(input.debugDescription), \(region)")
                 }
             }
         }
-        let german = Locale(identifier: "de_DE")
-        XCTAssertEqual(text(AppleScriptDate.parse("12. März 2027", locale: german)), "2027-3-12")
-        for input in ["Dienstag, 12. April 2027", "30. Februar 2027", "Montag, 12. April 2027 um 00:00:00 oder später"] {
-            XCTAssertNil(AppleScriptDate.parse(input, locale: german), input)
+    }
+
+    // spectra-scenario: explicit-dates / A date is written in another way than the read tools write it / a German Mac
+    func testNoOtherFormOfTheRegionIsRead() {
+        let zone = TimeZone(identifier: "Europe/Berlin")!
+        let cases: [(String, String?)] = [
+            ("Montag, 12. April 2027 um 00:00:00", "2027-4-12"),
+            ("Montag, 12. April 2027", nil), ("12. März 2027", nil), ("12. Mai 28", nil),
+            ("Dienstag, 12. April 2027 um 00:00:00", nil), ("Montag, 12. April 2027 um 00:00:00 oder später", nil),
+        ]
+        for (input, expected) in cases {
+            XCTAssertEqual(text(AppleScriptDate.parse(input, timeZone: zone, locale: Locale(identifier: "de_DE"))), expected, input)
+        }
+    }
+
+    // spectra-scenario: explicit-dates / Another calendar is chosen for the Mac / every calendar macOS knows
+    /// The Chinese, Korean and Vietnamese lunar calendars name a year by its place in a cycle of 60,
+    /// so a date they write is another day 60 years later.
+    func testWithAnotherCalendarTheDayIsRightOrRefused() throws {
+        let zone = TimeZone(identifier: "Asia/Taipei")!
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = zone
+        let calendars = ["buddhist", "chinese", "coptic", "dangi", "ethiopic", "ethiopic-amete-alem", "hebrew", "indian", "islamic", "islamic-civil",
+                         "islamic-tbla", "islamic-umalqura", "iso8601", "japanese", "persian", "roc", "vietnamese", "bangla", "gujarati", "kannada",
+                         "malayalam", "marathi", "odia", "tamil", "telugu", "vikram"]
+        let formatter = DateFormatter()
+        formatter.timeZone = zone
+        for name in calendars {
+            for region in ["en_US", "zh_TW", "ko_KR", "th_TH"] {
+                let locale = Locale(identifier: "\(region)@calendar=\(name)")
+                formatter.locale = locale
+                for year in stride(from: 1901, through: 2199, by: 29) {
+                    let day = try XCTUnwrap(gregorian.date(from: DateComponents(year: year, month: 1 + year % 12, day: 1 + year % 28)))
+                    let expected = "\(year)-\(1 + year % 12)-\(1 + year % 28)"
+                    for (date, time) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none), (.long, .none)] {
+                        formatter.dateStyle = date
+                        formatter.timeStyle = time
+                        let input = formatter.string(from: day)
+                        let read = text(AppleScriptDate.parse(input, timeZone: zone, locale: locale))
+                        XCTAssertTrue(read == nil || read == expected, "\(input), \(locale.identifier): \(read ?? "") instead of \(expected)")
+                        if ["chinese", "dangi", "vietnamese"].contains(name) { XCTAssertNil(read, "\(input), \(locale.identifier)") }
+                    }
+                }
+            }
         }
     }
 
@@ -116,6 +154,35 @@ final class AppleScriptDateTests: XCTestCase {
             return ((year of d) as text) & "-" & ((month of d as integer) as text) & "-" & ((day of d) as text) & " " & ((time of d) as text)
             """)
             XCTAssertEqual(output, "\(text(date)!) 0", input)
+        }
+    }
+
+    // spectra-scenario: explicit-dates / Clocks skip midnight on the day / six time zones
+    /// `set time of d to 0` goes back to 23:00 of the day before where the clocks skip midnight.
+    /// Another process runs the statements, because a time zone holds for a whole process. They
+    /// address no application.
+    func testADayWithoutMidnightStaysTheDay() throws {
+        let days = [("America/Santiago", "2027-09-05"), ("America/Havana", "2026-03-08"), ("Atlantic/Azores", "2027-03-28"),
+                    ("Asia/Beirut", "2027-03-28"), ("Africa/Cairo", "2027-04-30"), ("America/Asuncion", "2017-10-01")]
+        for (zone, input) in days {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = TimeZone(identifier: zone)!
+            let date = try XCTUnwrap(AppleScriptDate.parse(input))
+            let noon = try XCTUnwrap(calendar.date(from: DateComponents(year: date.year, month: date.month, day: date.day, hour: 12)))
+            XCTAssertNotEqual(calendar.component(.hour, from: calendar.startOfDay(for: noon)), 0, "\(zone) has a midnight on \(input)")
+
+            let process = Process(), pipe = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-e", """
+            \(date.statements(settingVariable: "d"))
+            return ((year of d) as text) & "-" & ((month of d as integer) as text) & "-" & ((day of d) as text)
+            """]
+            process.environment = ["TZ": zone]
+            process.standardOutput = pipe
+            try process.run()
+            let output = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            process.waitUntilExit()
+            XCTAssertEqual(output.trimmingCharacters(in: .whitespacesAndNewlines), text(date), "\(zone), \(input)")
         }
     }
 
@@ -137,11 +204,13 @@ final class AppleScriptDateTests: XCTestCase {
         func date(_ variable: String, _ day: Int) -> String {
             """
             set \(variable) to current date
+            set time of \(variable) to 12 * hours
             set day of \(variable) to 1
             set year of \(variable) to 2027
             set month of \(variable) to 4
             set day of \(variable) to \(day)
             set time of \(variable) to 0
+            if day of \(variable) is not \(day) then set \(variable) to \(variable) + 12 * hours
 
             """
         }

@@ -11,15 +11,19 @@ struct AppleScriptDate: Equatable {
 
     /// Statements that set `variable` to this day at midnight. They address no application, and go
     /// before the `tell` block. The day is 1 while the year and month change: a month without a
-    /// 31st would otherwise roll over when today is the 31st.
+    /// 31st would otherwise roll over when today is the 31st. It is noon until the day is set, and
+    /// the last line is for the days on which the clocks skip midnight: there AppleScript goes back
+    /// to 23:00 of the day before, and 12 hours later is the day again.
     func statements(settingVariable variable: String) -> String {
         """
         set \(variable) to current date
+        set time of \(variable) to 12 * hours
         set day of \(variable) to 1
         set year of \(variable) to \(year)
         set month of \(variable) to \(month)
         set day of \(variable) to \(day)
         set time of \(variable) to 0
+        if day of \(variable) is not \(day) then set \(variable) to \(variable) + 12 * hours
         """
     }
 
@@ -151,24 +155,24 @@ struct AppleScriptDate: Equatable {
         return calendar.date(byAdding: .day, value: days, to: now).flatMap { AppleScriptDate($0, calendar) }
     }
 
-    /// The long forms in which this Mac writes a date, the one the read tools return among them, so
-    /// that a date can be read and sent back. The text has to be exactly what macOS writes for the
-    /// day it was read as; only the kind of space may differ.
+    /// The form in which the read tools return a date on this Mac, so that a date can be read and
+    /// sent back: AppleScript writes the full date and the medium time. The text has to be exactly
+    /// what macOS writes for the day it was read as; only the kind of space may differ.
     private static func inSystemForm(_ text: String, calendar: Calendar, locale: Locale) -> AppleScriptDate? {
         guard text.contains(where: \.isLetter) else { return nil }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.timeZone = calendar.timeZone
+        formatter.dateStyle = .full
+        formatter.timeStyle = .medium
+        // `U`: the calendar names a year by its place in a cycle of 60, so the text fits many years.
+        guard !formatter.dateFormat.contains("U") else { return nil }
         let plainText = withPlainSpaces(text)
-        for (dateStyle, timeStyle) in [(DateFormatter.Style.full, DateFormatter.Style.medium), (.full, .none), (.long, .none)] {
-            let formatter = DateFormatter()
-            formatter.locale = locale
-            formatter.timeZone = calendar.timeZone
-            formatter.dateStyle = dateStyle
-            formatter.timeStyle = timeStyle
-            // Many regions write no-break spaces, which are lost when the text is typed anew. The
-            // formatter reads only the kind of space it writes, so the second one writes plain spaces.
-            for (reader, written) in [(formatter, text), (withPlainSpaces(formatter), plainText)] {
-                if let date = reader.date(from: written), withPlainSpaces(reader.string(from: date)) == plainText {
-                    return AppleScriptDate(date, calendar)
-                }
+        // Many regions write no-break spaces, which are lost when the text is typed anew. The
+        // formatter reads only the kind of space it writes, so the second one writes plain spaces.
+        for (reader, written) in [(formatter, text), (withPlainSpaces(formatter), plainText)] {
+            if let date = reader.date(from: written), withPlainSpaces(reader.string(from: date)) == plainText {
+                return AppleScriptDate(date, calendar)
             }
         }
         return nil
