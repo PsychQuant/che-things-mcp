@@ -1,10 +1,12 @@
 import Foundation
 import XCTest
 
-/// Issue 9: a structural guard for future tools. Every value written into a string in the files
-/// that generate scripts has to be on the list below; a new call site that writes a value raw
-/// fails here, whether or not a behaviour test lists it. What the listed names hold is checked by
-/// `ScriptLiteralTests` and `IDValidationTests`.
+/// Issue 9: a structural guard for future tools. It reads the files that generate scripts line by
+/// line. A value written into a string, or joined to one, has to be on the list below, so the usual
+/// ways to write a raw value into a script fail here without a test for the tool. It goes by the
+/// spelling: what a listed name holds, and text that is built another way (`String(format:)`, a sum
+/// of variables only), it does not see. Those are the work of `ScriptLiteralTests` and
+/// `IDValidationTests`, which look at the scripts themselves.
 final class ScriptInterpolationGuardTests: XCTestCase {
 
     /// Escaped by the call itself.
@@ -35,14 +37,26 @@ final class ScriptInterpolationGuardTests: XCTestCase {
             if let m = line.firstMatch(of: #/let (\w+) = try (?:\w+\.map\()?AppleScriptText\.validatedID[()]/#) { validated.insert(String(m.1)) }
             for value in interpolations(in: line) {
                 let allowed = builtHere.contains(value) || (ids.contains(value) && validated.contains(value))
-                    || escapingCalls.contains { value.hasPrefix($0) && value.hasSuffix(")") }
+                    || isEscapingCall(value)
                     || (value == "$0" && line.contains("areaRef.map"))
                 if !allowed { unsafe.append(line.trimmingCharacters(in: .whitespaces)) }
             }
             let joined = line.replacing(#"+ "\n""#, with: "")
-            if joined.contains(#/"\s*\+\s*[A-Za-z_(]|[\w)\]]\s*\+\s*"/#) { unsafe.append(line.trimmingCharacters(in: .whitespaces)) }
+            if joined.contains(#/"\s*\+\s*[A-Za-z_(]|[\w)\]]\s*\+\s*"|\b[Ss]cript\s*(\+=|\.append)/#) { unsafe.append(line.trimmingCharacters(in: .whitespaces)) }
         }
         return unsafe
+    }
+
+    /// The whole value is one escaping call: nothing follows the parenthesis that closes it.
+    private static func isEscapingCall(_ value: String) -> Bool {
+        guard let call = escapingCalls.first(where: { value.hasPrefix($0) }) else { return false }
+        var depth = 1
+        let rest = value.dropFirst(call.count).drop { character in
+            if character == "(" { depth += 1 }
+            if character == ")" { depth -= 1 }
+            return depth > 0
+        }
+        return rest == ")"
     }
 
     private static func interpolations(in line: String) -> [String] {
@@ -66,6 +80,9 @@ final class ScriptInterpolationGuardTests: XCTestCase {
             ##"let script = #"set name of t to "\#(name)""#"##,
             #"let script = "set name of t to \"" + name + "\"""#,
             #"    delete to do id "\(id)""#,
+            #"    set name of t to "\(escapeForAppleScript(a) + name + String(b))""#,
+            "    script += name",
+            "    script.append(name)",
             "func a() {\n    let id = try AppleScriptText.validatedID(id)\n}\nfunc b() {\n    delete to do id \"\\(id)\"\n}",
         ]
         for line in raw { XCTAssertEqual(Self.unsafeInterpolations(in: line).count, 1, line) }

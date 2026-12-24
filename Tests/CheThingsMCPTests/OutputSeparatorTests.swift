@@ -18,6 +18,7 @@ final class OutputSeparatorTests: XCTestCase {
         fields.joined(separator: f) + r
     }
 
+    // spectra-scenario: script-text / A text holds the separators of earlier versions / a name with both
     func testTodosKeepNamesNotesAndTagsWithOldSeparators() async throws {
         let output = Self.record(["ID1", Self.tricky, "note " + Self.tricky, "open", "t|||1, t###2",
                                   "", "", "", "Proj|||X", "Area###Y"])
@@ -50,6 +51,7 @@ final class OutputSeparatorTests: XCTestCase {
         XCTAssertEqual(tags.first?.parentTagName, "Parent|||P")
     }
 
+    // spectra-scenario: script-text / A text in Things 3 holds a separator / a record with one field too many
     func testARecordWithTheWrongFieldCountIsDroppedNotShifted() async throws {
         // Text written outside this server (sync, import) could still contain a separator. A record
         // that then has extra fields must be dropped, not read with shifted fields, and the records

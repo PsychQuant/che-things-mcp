@@ -40,6 +40,7 @@ final class IDValidationTests: XCTestCase {
         XCTAssertTrue(probe.urls.isEmpty, "\(name) opened a URL with a malformed id", file: file, line: line)
     }
 
+    // spectra-scenario: script-text / An id with other characters / an id that closes the literal
     func testEveryIDTakingToolRejectsAMalformedID() async {
         let id = Self.badID
         await assertRejected("updateTodo") { try await $0.updateTodo(id: id, name: "n") }
