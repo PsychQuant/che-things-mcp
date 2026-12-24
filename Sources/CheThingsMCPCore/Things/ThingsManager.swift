@@ -75,7 +75,7 @@ public struct Tag: Codable {
 
 // MARK: - Errors
 
-public enum ThingsError: Error, LocalizedError, Equatable {
+public indirect enum ThingsError: Error, LocalizedError, Equatable {
     case scriptError(String)
     case notFound(String)
     case todoNotFound(id: String)
@@ -93,6 +93,16 @@ public enum ThingsError: Error, LocalizedError, Equatable {
     case urlSchemeError(String)
     /// macOS refused to let this server send Apple events to Things 3 (error -1743).
     case automationNotAuthorized(binaryPath: String)
+    /// A tool that creates a to-do or project failed because of `cause` (issue 38).
+    case creationFailed(Created, cause: ThingsError)
+
+    /// What a tool had created when it failed.
+    public enum Created: Equatable, Sendable {
+        case nothing
+        /// `id` is empty when it could not be read.
+        case item(id: String)
+        case unknown
+    }
 
     /// Single-quotes a path for a shell command, escaping embedded single quotes. The `.mcpb`
     /// install path contains spaces, so a command copied from an error message must be quoted.
@@ -187,6 +197,19 @@ public enum ThingsError: Error, LocalizedError, Equatable {
             entry from step 1; \
             (3) \(quoted) --print-tcc-path shows the current status without any dialog.
             """
+        case .creationFailed(let created, let cause):
+            let state: String
+            switch created {
+            case .nothing:
+                state = "Nothing was created."
+            case .item(let id):
+                state = (id.isEmpty ? "Created, but not finished, and its id could not be read."
+                                    : "Created with the id \(id), but not finished.")
+                    + " Do not create it again: look at it in Things 3 and add what is missing."
+            case .unknown:
+                state = "It is not known whether the item was created. Check in Things 3 before you try again."
+            }
+            return "\(state) \(cause.localizedDescription)"
         }
     }
 }
@@ -686,6 +709,76 @@ public actor ThingsManager {
 
     // MARK: - Create Operations
 
+    /// Runs a step that comes before anything is created, so that its error says so (issue 38).
+    private func beforeCreating<T>(_ step: () async throws -> T) async throws -> T {
+        do {
+            return try await step()
+        } catch ThingsError.resultUnknown {
+            throw ThingsError.notStarted  // only a question had started, not the creation (issue 8)
+        } catch let cause as ThingsError where cause != .notStarted {
+            throw ThingsError.creationFailed(.nothing, cause: cause)
+        }
+    }
+
+    /// Asks Things 3 whether the place for a new item is there. A move to a missing one fails only after
+    /// the item was created (issue 38). `question` answers "not_found" or fails with -1728 when there is
+    /// none; every other error, such as a missing permission, is reported as it is (issue 19).
+    private func requirePlace(_ kind: String, _ name: String, question: String) async throws {
+        try await beforeCreating {
+            let answer = try await executeAppleScript("""
+            tell application "Things3"
+                try
+                    \(question)
+                on error number -1728
+                    return "not_found"
+                end try
+                return "found"
+            end tell
+            """)
+            if answer.trimmingCharacters(in: .whitespacesAndNewlines) == "not_found" {
+                throw ThingsError.invalidParameter("\(kind) '\(name)' not found")
+            }
+        }
+    }
+
+    /// Creates an item with `makeCommand`, runs `statements` on it as `newItem`, and returns its id.
+    /// The script hands on the id when a statement fails: the item is there then (issue 38). A timeout
+    /// (-1712) stays one, because the statement may still be carried out (issue 8).
+    private func create(_ newItem: String, setup: String, makeCommand: String, statements: [String]) async throws -> String {
+        let script = """
+        \(setup)tell application "Things3"
+            set \(newItem) to \(makeCommand)
+            set newId to ""
+            try
+                set newId to id of \(newItem)
+                \(statements.joined(separator: "\n        "))
+            on error errorText number errorNumber
+                if errorNumber is -1712 then error errorText number errorNumber
+                return {{newId, errorText}}
+            end try
+            return newId
+        end tell
+        """
+        let output: String
+        do {
+            output = try await executeAppleScript(script)
+        } catch let cause as ThingsError {
+            switch cause {
+            case .notStarted, .resultUnknown:
+                throw cause  // they say themselves what may have been done
+            case .automationNotAuthorized, .thingsNotInstalled:
+                throw ThingsError.creationFailed(.nothing, cause: cause)
+            default:
+                throw ThingsError.creationFailed(.unknown, cause: cause)
+            }
+        }
+        guard output.contains(AppleScriptText.recordSeparator) else {
+            return output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let failure = try Self.records(in: output, fieldCount: 2)[0]
+        throw ThingsError.creationFailed(.item(id: failure[0]), cause: .scriptError(failure[1]))
+    }
+
     public func addTodo(
         name: String,
         notes: String? = nil,
@@ -697,32 +790,19 @@ public actor ThingsManager {
         when: String? = nil  // "today", "tomorrow", "evening", "anytime", "someday", or date string
     ) async throws -> Todo {
         // Dates first: an unreadable one fails before any script runs (issue 7)
-        let due = try dueDate.map { try settingDueDate("newTodo", $0) }
-        let schedule = try when.map { try scheduling("newTodo", $0) }
-        let tagNames = try tags.map(Self.tagList)
+        let (due, schedule, tagNames) = try await beforeCreating {
+            (try dueDate.map { try settingDueDate("newTodo", $0) },
+             try when.map { try scheduling("newTodo", $0) },
+             try tags.map(Self.tagList))
+        }
 
-        // Validate project exists before attempting to create todo. Only an error that says so means that
-        // there is none; the runner maps every other one, such as a missing permission (issue 19).
         if let projectName = projectName {
-            let checkScript = """
-            tell application "Things3"
-                try
-                    if (count of (projects whose name is "\(escapeForAppleScript(projectName))")) is 0 then return "not_found"
-                on error number -1728
-                    return "not_found"
-                end try
-                return "found"
-            end tell
-            """
-            let checkResult: String
-            do {
-                checkResult = try await executeAppleScript(checkScript)
-            } catch ThingsError.resultUnknown {
-                throw ThingsError.notStarted  // only the question had started, not the to-do (issue 8)
-            }
-            if checkResult.trimmingCharacters(in: .whitespacesAndNewlines) == "not_found" {
-                throw ThingsError.invalidParameter("Project '\(projectName)' not found")
-            }
+            try await requirePlace("Project", projectName, question:
+                "if (count of (projects whose name is \"\(escapeForAppleScript(projectName))\")) is 0 then return \"not_found\"")
+        } else if let areaName = areaName {
+            try await requirePlace("Area", areaName, question: "get id of area \"\(escapeForAppleScript(areaName))\"")
+        } else if let listName = listName, getListIdForBuiltIn(listName) == nil {
+            try await requirePlace("List", listName, question: "get id of list \"\(escapeForAppleScript(listName))\"")
         }
 
         var properties = "name:\"\(escapeForAppleScript(name))\""
@@ -758,19 +838,13 @@ public actor ThingsManager {
 
         postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }
 
-        let script = """
-        \(schedule?.setup ?? "")\(due?.setup ?? "")tell application "Things3"
-            set newTodo to make new to do with properties {\(properties)}
-            \(postCreateStatements.joined(separator: "\n            "))
-            return id of newTodo
-        end tell
-        """
-
-        let todoId = try await executeAppleScript(script)
+        let todoId = try await create(
+            "newTodo", setup: (schedule?.setup ?? "") + (due?.setup ?? ""),
+            makeCommand: "make new to do with properties {\(properties)}", statements: postCreateStatements)
 
         // Fetch and return the created todo
         return Todo(
-            id: todoId.trimmingCharacters(in: .whitespacesAndNewlines),
+            id: todoId,
             name: name,
             notes: notes,
             status: "open",
@@ -790,8 +864,12 @@ public actor ThingsManager {
         areaName: String? = nil,
         when: String? = nil
     ) async throws -> Project {
-        let schedule = try when.map { try scheduling("newProject", $0) }
-        let tagNames = try tags.map(Self.tagList)
+        let (schedule, tagNames) = try await beforeCreating {
+            (try when.map { try scheduling("newProject", $0) }, try tags.map(Self.tagList))
+        }
+        if let areaName = areaName {
+            try await requirePlace("Area", areaName, question: "get id of area \"\(escapeForAppleScript(areaName))\"")
+        }
         var properties = "name:\"\(escapeForAppleScript(name))\""
 
         if let notes = notes {
@@ -812,18 +890,12 @@ public actor ThingsManager {
             postCreateStatements.append(schedule.statement)
         }
 
-        let script = """
-        \(schedule?.setup ?? "")tell application "Things3"
-            set newProject to make new project with properties {\(properties)}
-            \(postCreateStatements.joined(separator: "\n            "))
-            return id of newProject
-        end tell
-        """
-
-        let projectId = try await executeAppleScript(script)
+        let projectId = try await create(
+            "newProject", setup: schedule?.setup ?? "",
+            makeCommand: "make new project with properties {\(properties)}", statements: postCreateStatements)
 
         return Project(
-            id: projectId.trimmingCharacters(in: .whitespacesAndNewlines),
+            id: projectId,
             name: name,
             notes: notes,
             status: "open",
@@ -1529,7 +1601,7 @@ public actor ThingsManager {
             do {
                 let name = item["name"] as? String ?? ""
                 guard !name.isEmpty else {
-                    throw ThingsError.invalidParameter("name is required at index \(index)")
+                    throw ThingsError.creationFailed(.nothing, cause: .invalidParameter("name is required at index \(index)"))
                 }
 
                 // Handle explicit null pattern: empty string means no project
@@ -1551,7 +1623,9 @@ public actor ThingsManager {
                 results.append(BatchItemResult(index: index, success: true, id: todo.id, error: nil))
                 succeeded += 1
             } catch {
-                results.append(BatchItemResult(index: index, success: false, id: nil, error: error.localizedDescription))
+                var id: String?
+                if case ThingsError.creationFailed(.item(let created), _) = error, !created.isEmpty { id = created }
+                results.append(BatchItemResult(index: index, success: false, id: id, error: error.localizedDescription))
                 failed += 1
             }
         }

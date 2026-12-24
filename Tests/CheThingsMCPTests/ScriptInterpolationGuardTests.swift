@@ -16,7 +16,7 @@ final class ScriptInterpolationGuardTests: XCTestCase {
     private static let builtHere: Set<String> = [
         "listId", "listRef", "projectRef", "areaRef", "collection", "containerReads", "target", "keep",
         "properties", #"properties.joined(separator: ", ")"#, #"updates.joined(separator: "\n            ")"#,
-        #"postCreateStatements.joined(separator: "\n            ")"#, "moveCommand", "showCommand", "status", "varName",
+        #"statements.joined(separator: "\n        ")"#, "newItem", "makeCommand", "setup", "question", "moveCommand", "showCommand", "status", "varName",
         #"schedule?.setup ?? """#, #"due?.setup ?? """#, "variable", "year", "month", "day",
         "encodedItems", "encodedToken",
     ]

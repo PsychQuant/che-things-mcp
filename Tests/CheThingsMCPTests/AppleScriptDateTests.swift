@@ -313,7 +313,8 @@ final class AppleScriptDateTests: XCTestCase {
                 do {
                     try await call(manager, value)
                     XCTFail("\(name) accepted '\(value)'")
-                } catch ThingsError.invalidParameter(let message) {
+                } catch ThingsError.invalidParameter(let message),
+                        ThingsError.creationFailed(.nothing, cause: .invalidParameter(let message)) {
                     XCTAssertTrue(message.contains("YYYY-MM-DD"), message)
                     XCTAssertTrue(message.contains(name.hasSuffix("when") ? "when '" : "due_date '"), message)
                 } catch { XCTFail("\(name): \(error)") }

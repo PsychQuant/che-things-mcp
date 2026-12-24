@@ -32,7 +32,8 @@ final class TagNamesTests: XCTestCase {
                 do {
                     try await call(manager, ["ok", name])
                     XCTFail("\(tool) took \(name)")
-                } catch ThingsError.invalidParameter(let message) {
+                } catch ThingsError.invalidParameter(let message),
+                        ThingsError.creationFailed(.nothing, cause: .invalidParameter(let message)) {
                     XCTAssertTrue(message.contains(name) && message.contains("comma"), "\(tool): \(message)")
                 }
                 XCTAssertEqual(recorder.scripts, [], tool)
