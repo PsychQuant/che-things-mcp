@@ -167,7 +167,7 @@ public indirect enum ThingsError: Error, LocalizedError, Equatable {
         case .thingsNotInstalled:
             return "Things 3 is not installed. Please install it from the Mac App Store."
         case .thingsNotRunning:
-            return "Things 3 is not running. Open Things 3, then retry the tool call."
+            return "Things 3 is not running. Open Things 3 before you try again."
         case .notStarted:
             return """
             Not started, and nothing was done: Things 3 was still busy with an earlier request. \
@@ -226,6 +226,8 @@ public actor ThingsManager {
     /// or URL reaches Things.
     private let runScript: @Sendable (String) async throws -> String
     private let openURL: @Sendable (URL) -> Void
+    /// Asked only after an error whose number a missing Things 3 shares with other script errors.
+    private let isThingsInstalled: @Sendable () -> Bool
 
     public init() {
         self.init(runScript: { try await AppleScriptRunner.run($0) },
@@ -237,9 +239,11 @@ public actor ThingsManager {
     /// `authTokens` has no default: a test that forgot it would read the keychain of whoever runs it.
     init(runScript: @escaping @Sendable (String) async throws -> String,
          openURL: @escaping @Sendable (URL) -> Void,
-         authTokens: AuthTokens) {
+         authTokens: AuthTokens,
+         isThingsInstalled: @escaping @Sendable () -> Bool = { AutomationProbe.isInstalled() }) {
         self.runScript = runScript
         self.openURL = openURL
+        self.isThingsInstalled = isThingsInstalled
         self.authTokens = authTokens
     }
 
@@ -736,6 +740,8 @@ public actor ThingsManager {
             end tell
             """)
             if answer.trimmingCharacters(in: .whitespacesAndNewlines) == "not_found" {
+                // `list` is a word of AppleScript itself, so without Things 3 that question fails only here.
+                guard isThingsInstalled() else { throw ThingsError.thingsNotInstalled }
                 throw ThingsError.invalidParameter("\(kind) '\(name)' not found")
             }
         }
@@ -754,7 +760,7 @@ public actor ThingsManager {
                 \(statements.joined(separator: "\n        "))
             on error errorText number errorNumber
                 if errorNumber is -1712 then error errorText number errorNumber
-                return {{newId, errorText}}
+                return {{newId, errorText, errorNumber as text}}
             end try
             return newId
         end tell
@@ -775,8 +781,10 @@ public actor ThingsManager {
         guard output.contains(AppleScriptText.recordSeparator) else {
             return output.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        let failure = try Self.records(in: output, fieldCount: 2)[0]
-        throw ThingsError.creationFailed(.item(id: failure[0]), cause: .scriptError(failure[1]))
+        let failure = try Self.records(in: output, fieldCount: 3)[0]
+        let cause = ThingsError.unavailableError(
+            errorNumber: Int(failure[2]), message: failure[1], isInstalled: isThingsInstalled) ?? .scriptError(failure[1])
+        throw ThingsError.creationFailed(.item(id: failure[0]), cause: cause)
     }
 
     public func addTodo(

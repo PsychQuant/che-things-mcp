@@ -15,6 +15,7 @@ final class ItemCreationTests: XCTestCase {
         var make = "return {id:\"NEW1\"}"
         /// What the move to the area or list does.
         var move = "return"
+        var installed = true
     }
 
     private final class Log: @unchecked Sendable {
@@ -23,31 +24,31 @@ final class ItemCreationTests: XCTestCase {
 
     private static let missing = #"error "Can’t get it." number -1728"#
 
-    private func manager(_ things: Things, _ log: Log = Log()) -> ThingsManager {
+    /// Only a question for `kind`, "area" or "list", is answered.
+    private func manager(_ kind: String, _ things: Things, _ log: Log = Log()) -> ThingsManager {
         ThingsManager(runScript: { script in
             if script.contains("make new") { log.creating += 1 } else { log.asked += 1 }
-            var local = script.replacingOccurrences(of: #"tell application "Things3""#, with: "tell me")
-            for kind in ["area", "list"] {
-                local = local.replacingOccurrences(of: "id of \(kind) \"Home\"", with: "my place()")
-            }
-            local = local
+            let local = script
+                .replacingOccurrences(of: #"tell application "Things3""#, with: "tell me")
+                .replacingOccurrences(of: "id of \(kind) \"Home\"", with: "my place()")
                 .replacing(#/make new (?:to do|project) with properties \{.*\}/#, with: "my made()")
-                .replacing(#/move \w+ to (?:area|list) "Home"/#, with: "my moved()")
+                .replacingOccurrences(of: "move newTodo to \(kind) \"Home\"", with: "my moved()")
+                .replacingOccurrences(of: "move newProject to \(kind) \"Home\"", with: "my moved()")
             guard !local.contains("Things3"), !local.contains("\"Home\"") else {
                 throw ThingsError.scriptError("not run, it would address Things 3: \(local)")
             }
             let handlers = [("place", things.place), ("made", things.make), ("moved", things.move)]
                 .map { "on \($0)()\n\($1)\nend \($0)\n" }.joined()
-            return try await AppleScriptRunner.run(handlers + local, isThingsInstalled: { true })
-        }, openURL: { _ in })
+            return try await AppleScriptRunner.run(handlers + local, isThingsInstalled: { things.installed })
+        }, openURL: { _ in }, isThingsInstalled: { things.installed })
     }
 
     private typealias Create = @Sendable (ThingsManager) async throws -> String
 
     private static let tools: [(name: String, kind: String, create: Create)] = [
-        ("add_todo with an area", "Area", { try await $0.addTodo(name: "n", areaName: "Home").id }),
-        ("add_todo with a list", "List", { try await $0.addTodo(name: "n", listName: "Home").id }),
-        ("add_project with an area", "Area", { try await $0.addProject(name: "n", areaName: "Home").id }),
+        ("add_todo with an area", "area", { try await $0.addTodo(name: "n", areaName: "Home").id }),
+        ("add_todo with a list", "list", { try await $0.addTodo(name: "n", listName: "Home").id }),
+        ("add_project with an area", "area", { try await $0.addProject(name: "n", areaName: "Home").id }),
     ]
 
     /// The id, or the text of the error.
@@ -59,7 +60,7 @@ final class ItemCreationTests: XCTestCase {
     func testNothingIsCreatedWhenThePlaceIsMissingOrTheQuestionFails() async {
         let cases: [(answer: String, expected: @Sendable (String) -> String?)] = [
             ("return \"PLACE\"", { _ in nil }),
-            (Self.missing, { "Nothing was created. Invalid parameter: \($0) 'Home' not found" }),
+            (Self.missing, { "Nothing was created. Invalid parameter: \($0.capitalized) 'Home' not found" }),
             (#"error "x" number -600"#, { _ in "Nothing was created. \(ThingsError.thingsNotRunning.localizedDescription)" }),
             (#"error "x" number -1743"#, { _ in
                 "Nothing was created. \(ThingsError.automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath()).localizedDescription)"
@@ -69,11 +70,34 @@ final class ItemCreationTests: XCTestCase {
         for (name, kind, create) in Self.tools {
             for (answer, expected) in cases {
                 let log = Log()
-                let result = await outcome(create, manager(Things(place: answer), log))
+                let result = await outcome(create, manager(kind, Things(place: answer), log))
                 XCTAssertEqual(result, expected(kind) ?? "NEW1", "\(name): \(answer)")
                 XCTAssertEqual(log.asked, 1, "\(name): \(answer)")
                 XCTAssertEqual(log.creating, expected(kind) == nil ? 1 : 0, "\(name): \(answer)")
             }
+        }
+    }
+
+    // spectra-scenario: item-creation / Things 3 is not installed / a question and a missing application
+    func testAMissingThingsIsNotReportedAsAMissingPlace() async {
+        for (name, kind, create) in Self.tools {
+            let text = await outcome(create, manager(kind, Things(place: Self.missing, installed: false)))
+            XCTAssertEqual(text, "Nothing was created. \(ThingsError.thingsNotInstalled.localizedDescription)", name)
+        }
+    }
+
+    // spectra-scenario: item-creation / An argument cannot be used / a date and a tag
+    func testAnArgumentThatCannotBeUsedCreatesNothing() async {
+        let calls: [Create] = [
+            { try await $0.addTodo(name: "n", when: "soonish").id },
+            { try await $0.addTodo(name: "n", tags: ["a, b"]).id },
+            { try await $0.addProject(name: "n", when: "soonish").id },
+            { try await $0.addProject(name: "n", tags: ["a, b"]).id },
+        ]
+        for create in calls {
+            let log = Log(), text = await outcome(create, manager("area", Things(), log))
+            XCTAssertTrue(text.hasPrefix("Nothing was created. Invalid parameter: "), text)
+            XCTAssertEqual(log.creating, 0)
         }
     }
 
@@ -92,41 +116,46 @@ final class ItemCreationTests: XCTestCase {
 
     // spectra-scenario: item-creation / A later step fails / errors after the item was made
     func testAnErrorAfterTheItemWasMadeGivesItsId() async {
-        for (name, _, create) in Self.tools {
-            for number in [-1728, -600, -1743] {
-                let text = await outcome(create, manager(Things(move: #"error "It broke." number \#(number)"#)))
+        let broken = "AppleScript error: It broke."
+        for (name, kind, create) in Self.tools {
+            for (number, cause) in [(-1728, broken), (-1743, broken), (-600, ThingsError.thingsNotRunning.localizedDescription)] {
+                let text = await outcome(create, manager(kind, Things(move: #"error "It broke." number \#(number)"#)))
                 XCTAssertTrue(text.hasPrefix("Created with the id NEW1, but not finished. Do not create it again"), "\(name): \(text)")
-                XCTAssertTrue(text.hasSuffix("AppleScript error: It broke."), "\(name): \(text)")
+                XCTAssertTrue(text.hasSuffix(cause), "\(name): \(text)")
+                XCTAssertFalse(text.contains("retry"), "\(name): \(text)")
             }
-            let timeout = await outcome(create, manager(Things(move: #"error "x" number -1712"#)))
+            let timeout = await outcome(create, manager(kind, Things(move: #"error "x" number -1712"#)))
             XCTAssertEqual(timeout, ThingsError.resultUnknown.localizedDescription, name)
         }
     }
 
     // spectra-scenario: item-creation / A later step fails / the id cannot be read
     func testAnItemWithoutAReadableIdIsReportedAsCreated() async {
-        for (name, _, create) in Self.tools {
-            let text = await outcome(create, manager(Things(make: "return {name:\"n\"}")))
+        for (name, kind, create) in Self.tools {
+            let text = await outcome(create, manager(kind, Things(make: "return {name:\"n\"}")))
             XCTAssertTrue(text.hasPrefix("Created, but not finished, and its id could not be read. Do not create it again"), "\(name): \(text)")
         }
     }
 
     // spectra-scenario: item-creation / Making the item fails / errors of make
     func testAnErrorOfMakeDoesNotSayThatNothingWasCreated() async {
-        for (name, _, create) in Self.tools {
+        for (name, kind, create) in Self.tools {
             for number in [-1728, -600, -609] {
-                let text = await outcome(create, manager(Things(make: #"error "It broke." number \#(number)"#)))
+                let text = await outcome(create, manager(kind, Things(make: #"error "It broke." number \#(number)"#)))
                 XCTAssertTrue(text.hasPrefix("It is not known whether the item was created"), "\(name): \(text)")
+                XCTAssertFalse(text.contains("retry"), "\(name): \(text)")
             }
-            let refused = await outcome(create, manager(Things(make: #"error "x" number -1743"#)))
+            let refused = await outcome(create, manager(kind, Things(make: #"error "x" number -1743"#)))
             XCTAssertTrue(refused.hasPrefix("Nothing was created. Not authorized"), "\(name): \(refused)")
+            let missing = await outcome(create, manager(kind, Things(make: #"error "x" number -2741"#, installed: false)))
+            XCTAssertEqual(missing, "Nothing was created. \(ThingsError.thingsNotInstalled.localizedDescription)", name)
         }
     }
 
     // spectra-scenario: item-creation / Items of a batch fail in different ways / five items
     func testEachItemOfABatchSaysWhatWasCreated() async throws {
-        let answers = Answers(["not_found", "NEW1", "PLACE", "NEW2\u{1F}It broke.\u{1E}"])
-        let manager = ThingsManager(runScript: { _ in answers.next() }, openURL: { _ in })
+        let answers = Answers(["not_found", "NEW1", "PLACE", "NEW2\u{1F}It broke.\u{1F}-1728\u{1E}"])
+        let manager = ThingsManager(runScript: { _ in answers.next() }, openURL: { _ in }, isThingsInstalled: { true })
         let result = await manager.createTodosBatch(items: [
             ["name": "a", "area": "Gone"], ["name": "b"], ["name": "c", "area": "Home"], ["name": "d", "due_date": "soonish"], [:],
         ])

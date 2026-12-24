@@ -301,7 +301,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 | `move_todos_batch` | Move multiple to-dos to a different list/project |
 | `update_todos_batch` | Update multiple to-dos |
 
-A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results. For `create_todos_batch`, the error of a failed item says whether the to-do was created; if it was, `id` holds its id:
+A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results. For `create_todos_batch`, the error of a failed item says that nothing was created, that the to-do was created, or that this is not known. When it was created, `id` holds its id if that could be read:
 ```json
 {
   "total": 3,

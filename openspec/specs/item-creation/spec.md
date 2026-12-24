@@ -8,7 +8,7 @@ Keeps a client from creating the same to-do or project twice: nothing is created
 
 ### Requirement: A missing area or list is found before anything is created
 
-Before `add_todo` or an item of `create_todos_batch` creates a to-do in an area or in a list that is not built in, and before `add_project` creates a project in an area, the system SHALL ask Things 3 for that area or list by the name with which the item is moved there. When the answer is error -1728, the call or the item SHALL fail with the error that the area or list was not found. When the question gets no answer in time, it SHALL fail as not started. Every other error of the question SHALL be reported with its cause. In all these cases nothing SHALL be created.
+Before `add_todo` or an item of `create_todos_batch` creates a to-do in an area or in a list that is not built in, and before `add_project` creates a project in an area, the system SHALL ask Things 3 for that area or list by the name with which the item is moved there. When the answer is error -1728, the call or the item SHALL fail with the error that the area or list was not found, or, when macOS finds no Things 3, that Things 3 is not installed. When the question gets no answer in time, it SHALL fail as not started. Every other error of the question SHALL be reported with its cause. In all these cases nothing SHALL be created.
 
 #### Scenario: The place is asked for first
 
@@ -27,6 +27,17 @@ Before `add_todo` or an item of `create_todos_batch` creates a to-do in an area 
 | error -1743 | not authorized, nothing is created |
 | error -1712 | not started, nothing is created |
 
+#### Scenario: Things 3 is not installed
+
+- **WHEN** the question fails because there is no Things 3
+- **THEN** the error says that Things 3 is not installed, and does not name the area or list
+
+##### Example: a question and a missing application
+
+- **GIVEN** a Mac without Things 3, on which the question ends with -1728
+- **WHEN** `add_todo` is called with the list `Home`
+- **THEN** the error begins with `Nothing was created. Things 3 is not installed`
+
 #### Scenario: No question is needed
 
 - **WHEN** the item goes to a built-in list, or no place is given
@@ -43,10 +54,22 @@ Before `add_todo` or an item of `create_todos_batch` creates a to-do in an area 
 When `add_todo`, `add_project` or an item of `create_todos_batch` fails, the error SHALL say which of these three holds: nothing was created; the item was created, with its id; or it is not known whether it was created. The error for a request that was not started and the error for a started request without an answer say this already, and SHALL stay as they are. Every other error SHALL begin with it:
 
 - Nothing was created: the error came before the script that creates the item, or that script was refused because of the missing Automation permission or because Things 3 is not installed.
-- Created, with the id: an error other than -1712 came after the item was made. The error SHALL say not to create it again. When the id could not be read, the error SHALL say so.
+- Created, with the id: an error other than -1712 came after the item was made. The error SHALL say not to create it again, and SHALL name the cause by the number of the error. When the id could not be read, the error SHALL say so.
 - Not known: making the item failed with any other error.
 
-A failed item of a batch that was created SHALL have its id in the field `id`. An argument of the wrong type, and a call of `add_todo` or `add_project` without a `name`, are refused before the tool begins, with errors of their own.
+When the error of an item of a batch gives an id, the field `id` of that item SHALL hold it as well. An argument of the wrong type, and a call of `add_todo` or `add_project` without a `name`, are refused before the tool begins, with errors of their own.
+
+No error for an item that was created, or for which that is not known, SHALL ask to call the tool again without a look at Things 3 first.
+
+#### Scenario: An argument cannot be used
+
+- **WHEN** a date cannot be read, or the name of a tag holds a comma
+- **THEN** the error says that nothing was created
+
+##### Example: a date and a tag
+
+- **WHEN** `add_todo` and `add_project` are called with `when` as `soonish`, and with the tag `a, b`
+- **THEN** each error begins with `Nothing was created. Invalid parameter`, and no script runs that creates something
 
 #### Scenario: A later step fails
 
@@ -57,7 +80,7 @@ A failed item of a batch that was created SHALL have its id in the field `id`. A
 
 - **GIVEN** an item that got the id `NEW1`
 - **WHEN** the move to its area or list fails with -1728, -600 or -1743
-- **THEN** the error begins with `Created with the id NEW1, but not finished. Do not create it again`, and with -1712 it is the error for a started request
+- **THEN** the error begins with `Created with the id NEW1, but not finished. Do not create it again`, and for -600 it says that Things 3 is not running; with -1712 it is the error for a started request
 
 ##### Example: the id cannot be read
 
