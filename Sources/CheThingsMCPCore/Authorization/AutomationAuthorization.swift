@@ -56,6 +56,12 @@ public enum AutomationProbe {
         NSWorkspace.shared.runningApplications.contains { $0.bundleIdentifier == bundleID }
     }
 
+    /// Whether macOS knows an application with `bundleID`. Reads the LaunchServices database; it
+    /// does not start the application.
+    public static func isInstalled(bundleID: String = thingsBundleID) -> Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) != nil
+    }
+
     /// Asks macOS about the permission for `bundleID`.
     ///
     /// With `askUserIfNeeded: false` this never shows a dialog. With `true` it

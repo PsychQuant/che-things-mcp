@@ -84,6 +84,8 @@ public enum ThingsError: Error, LocalizedError, Equatable {
     case tagNotFound(name: String)
     case invalidParameter(String)
     case thingsNotInstalled
+    /// Things 3 is installed, but the application is not running (error -600).
+    case thingsNotRunning
     case urlSchemeError(String)
     /// macOS refused to let this server send Apple events to Things 3 (error -1743).
     case automationNotAuthorized(binaryPath: String)
@@ -106,6 +108,32 @@ public enum ThingsError: Error, LocalizedError, Equatable {
         return nil
     }
 
+    /// Maps a failed `NSAppleScript` execution to `.thingsNotRunning` or `.thingsNotInstalled`,
+    /// or returns nil when the failure is something else (issue 10).
+    ///
+    /// The number decides, because the message is localized. Without Things 3 the scripts do not
+    /// compile (-2740, -2741), as its terminology is missing; those numbers and -1728 ("can't get"
+    /// an object) also come from ordinary script errors, so they count only when `isInstalled`
+    /// says that there is no Things 3. The English text is read only for an error without a number:
+    /// a script error can quote it, for example as the name of a project.
+    static func unavailableError(errorNumber: Int?, message: String, isInstalled: () -> Bool) -> ThingsError? {
+        switch errorNumber {
+        case Int(procNotFound):
+            return isInstalled() ? .thingsNotRunning : .thingsNotInstalled
+        case Int(errAENoSuchObject), Int(kLSApplicationNotFoundErr), -2740, -2741:
+            return isInstalled() ? nil : .thingsNotInstalled
+        case nil:
+            // AppleScript writes the typographic apostrophe.
+            let text = message.replacingOccurrences(of: "\u{2019}", with: "'")
+            if text.contains("Application isn't running") {
+                return isInstalled() ? .thingsNotRunning : .thingsNotInstalled
+            }
+            return text.contains("Can't get application") && !isInstalled() ? .thingsNotInstalled : nil
+        default:
+            return nil
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .scriptError(let message):
@@ -124,6 +152,8 @@ public enum ThingsError: Error, LocalizedError, Equatable {
             return "Invalid parameter: \(message)"
         case .thingsNotInstalled:
             return "Things 3 is not installed. Please install it from the Mac App Store."
+        case .thingsNotRunning:
+            return "Things 3 is not running. Open Things 3, then retry the tool call."
         case .urlSchemeError(let message):
             return "URL Scheme error: \(message)"
         case .automationNotAuthorized(let binaryPath):

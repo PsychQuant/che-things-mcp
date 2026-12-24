@@ -45,9 +45,30 @@ final class AppleScriptRunnerTests: XCTestCase {
         }
     }
 
-    func testApplicationNotRunningBecomesThingsNotInstalled() async {
-        await assertThrows(#"error "Application isn't running." number -600"#) { error in
+    /// The error comes from AppleScript itself, in the language of this Mac: a message written by
+    /// hand hid that the real one has a typographic apostrophe (issue 10).
+    func testTheRealNotRunningErrorIsRecognised() async {
+        await assertThrows("error number -600") { error in
+            XCTAssertEqual(error, .thingsNotRunning)
+        }
+        await assertThrows("error number -600", installed: false) { error in
             XCTAssertEqual(error, .thingsNotInstalled)
+        }
+    }
+
+    /// Without Things 3 its terminology is missing and the scripts do not compile. The
+    /// application named here does not exist, so nothing is addressed.
+    func testAScriptForAMissingApplicationBecomesThingsNotInstalled() async {
+        let source = """
+        tell application "No Such Application che-things-mcp"
+            set status of to do id "x" to completed
+        end tell
+        """
+        await assertThrows(source, installed: false) { error in
+            XCTAssertEqual(error, .thingsNotInstalled)
+        }
+        await assertThrows(source, installed: true) { error in
+            guard case .scriptError = error else { return XCTFail("got \(error)") }
         }
     }
 
@@ -57,10 +78,10 @@ final class AppleScriptRunnerTests: XCTestCase {
         }
     }
 
-    private func assertThrows(_ source: String, _ check: (ThingsError) -> Void,
+    private func assertThrows(_ source: String, installed: Bool = true, _ check: (ThingsError) -> Void,
                               file: StaticString = #filePath, line: UInt = #line) async {
         do {
-            let output = try await AppleScriptRunner.run(source)
+            let output = try await AppleScriptRunner.run(source, isThingsInstalled: { installed })
             XCTFail("expected an error, got \(output)", file: file, line: line)
         } catch let error as ThingsError {
             check(error)
