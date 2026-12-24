@@ -51,7 +51,7 @@ Download the binary as in [Register the binary yourself](#option-b-register-the-
 
 The plugin downloads the binary to `~/bin/CheThingsMCP`, and the newer one when an update of the plugin asks for it. Claude Code does not update plugins of this marketplace by itself unless you turn that on: `/plugin` > **Marketplaces** > `psychquant-claude-plugins` > auto-update. Without it, run `claude plugin update che-things-mcp@psychquant-claude-plugins` now and then.
 
-If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-releases-after-v171) first.
+If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-releases-after-v171) first. If you use a token, keep your registration until the plugin has a release after v1.7.1: the plugin puts its own version in place of `~/bin/CheThingsMCP`, and v1.7.1 does not read the keychain.
 
 #### Option B: Register the binary yourself
 
@@ -116,7 +116,7 @@ Some operations (like checklist management) require a Things3 auth token.
 
 ### Storing it (releases after v1.7.1)
 
-Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return.
+Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return. What comes after a line break is ignored.
 
 ```bash
 ~/bin/CheThingsMCP --store-auth-token

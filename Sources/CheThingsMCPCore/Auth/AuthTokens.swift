@@ -129,10 +129,10 @@ public enum StoreAuthTokenCommand {
         Copy the token in Things 3 (Settings > General > Enable Things URLs > Manage),
         paste it here and press Return. It is not shown:
         """ + " "
-        var buffer = [CChar](repeating: 0, count: 4096)
+        var buffer = [CChar](repeating: 0, count: Int(MAX_CANON))
         guard readpassphrase(prompt, &buffer, buffer.count, RPP_REQUIRE_TTY) != nil else { return nil }
         let length = strlen(buffer)
-        // A text that fills the buffer was cut off.
+        // The terminal hands over one line, and at most this much of it: a line that fills the buffer may be cut off.
         return length < buffer.count - 1 ? Data(bytes: buffer, count: length) : nil
     }
 
