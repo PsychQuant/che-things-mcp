@@ -58,7 +58,7 @@ There is one exception: a script that only asks for a project, an area or a list
 
 #### Scenario: A started script gets no answer in time
 
-- **WHEN** a script runs longer than the limit, or Things 3 does not answer one of its Apple Events
+- **WHEN** a script that is not a question before something is created runs longer than the limit, or Things 3 does not answer one of its Apple Events
 - **THEN** the call fails with the error for a request that had started
 
 ##### Example: a change that is made later
@@ -73,7 +73,12 @@ There is one exception: a script that only asks for a project, an area or a list
 - **WHEN** it runs
 - **THEN** the error is the one for a started request, not a script error
 
-##### Example: a question before something is created
+#### Scenario: A question before something is created gets no answer in time
+
+- **WHEN** the script that asks for a project, an area or a list runs longer than the limit, or Things 3 does not answer its Apple Event
+- **THEN** the call fails with the error for a call that was not started, and nothing is created
+
+##### Example: an area
 
 - **GIVEN** `add_todo` with an area
 - **WHEN** the question for the area gets no answer in time
