@@ -24,14 +24,16 @@ fail() { echo "Error: $*" >&2; exit 2; }
 COMMAND="$1"
 BINARY="$2"
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+REAL_PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd -P)"   # another one when it was reached through a link
 [[ -f "$BINARY" ]] || fail "binary not found at $BINARY"
-lipo -archs "$BINARY" >/dev/null 2>&1 || fail "$BINARY is not a Mach-O binary"
+ARCHS="$(lipo -archs "$BINARY" 2>/dev/null)" || fail "$BINARY is not a Mach-O binary"
 
-# The search paths that a user's machine cannot have: all but those in /usr/lib and those that are
-# relative to the binary (@loader_path, @executable_path).
+# The search paths in the file $1 that a user's machine cannot have: all but those in /usr/lib and those
+# that are relative to the binary (@loader_path, @executable_path). `-arch all`, because otool shows only
+# one architecture when the file holds exactly the one of this Mac.
 foreign_search_paths() {
     local commands
-    commands="$(otool -l "$BINARY")" || return 1
+    commands="$(otool -arch all -l "$1")" || return 1
     sed -nE '/cmd LC_RPATH$/,/ path /s/^ *path (.*) \(offset [0-9]+\)$/\1/p' <<< "$commands" \
         | awk '!/^@/ && !/^\/usr\/lib(\/|$)/ && !seen[$0]++'
 }
@@ -40,7 +42,7 @@ foreign_search_paths() {
 # leaves out the symbol table.
 left_paths() {
     local folder status
-    for folder in /Users/ /var/folders/ "${HOME:-}" "$PROJECT_DIR"; do
+    for folder in /Users/ /var/folders/ "${HOME:-}" "$PROJECT_DIR" "$REAL_PROJECT_DIR"; do
         [[ "$folder" == /?* ]] || continue
         folder="$(sed 's/[][\.*^$+?(){}|]/\\&/g' <<< "$folder")"
         status=0
@@ -51,18 +53,39 @@ left_paths() {
 
 case "$COMMAND" in
 remove)
-    strip -S "$BINARY" || fail "strip could not change $BINARY"
-    PATHS="$(foreign_search_paths)" || fail "could not read the search paths of $BINARY"
-    while IFS= read -r path; do
-        [[ -n "$path" ]] || continue
-        install_name_tool -delete_rpath "$path" "$BINARY" || fail "could not take out the search path $path"
-    done <<< "$PATHS"
+    WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/build-paths.XXXXXXXX")"
+    trap 'rm -rf "$WORKDIR"' EXIT
+    mkdir "$WORKDIR/slices" "$WORKDIR/whole"
+    # One architecture after the other: their search paths can differ, and install_name_tool refuses a
+    # path that one of them does not have.
+    for arch in $ARCHS; do
+        slice="$WORKDIR/slices/$arch"
+        if [[ "$ARCHS" == *" "* ]]; then
+            lipo -thin "$arch" "$BINARY" -output "$slice" || fail "could not read $arch of $BINARY"
+        else
+            cp "$BINARY" "$slice" || fail "could not copy $BINARY"
+        fi
+        strip -S "$slice" || fail "strip could not change $arch of $BINARY"
+        # One at a time, because the same path can stand there twice.
+        while true; do
+            PATHS="$(foreign_search_paths "$slice")" || fail "could not read the search paths of $arch"
+            [[ -n "$PATHS" ]] || break
+            path="${PATHS%%$'\n'*}"
+            install_name_tool -delete_rpath "$path" "$slice" || fail "could not take out the search path $path"
+        done
+    done
+    RESULT="$WORKDIR/whole/$(basename "$BINARY")"
+    lipo -create "$WORKDIR/slices"/* -output "$RESULT" || fail "could not put $BINARY together again"
+    chmod +x "$RESULT"
     # The changes break the signature of the linker, and arm64 does not run a binary without a valid one.
-    codesign --force --sign - "$BINARY" || fail "could not sign $BINARY ad-hoc"
+    codesign --force --sign - "$RESULT" || fail "could not sign $BINARY ad-hoc"
+    # Only now, so that a failure leaves the binary as it was. mv gives it a new inode: the kernel kills a
+    # binary that was changed in place while its old signature is cached.
+    mv -f "$RESULT" "$BINARY" || fail "could not replace $BINARY"
     ;;
 check)
     TEXTS="$(left_paths)" || fail "could not read $BINARY"
-    PATHS="$(foreign_search_paths)" || fail "could not read the search paths of $BINARY"
+    PATHS="$(foreign_search_paths "$BINARY")" || fail "could not read the search paths of $BINARY"
     FOUND="$(printf '%s\n%s\n' "$TEXTS" "$PATHS" | awk 'NF && !seen[$0]++')"
     if [[ -n "$FOUND" ]]; then
         echo "Error: $BINARY holds paths of this machine ($(wc -l <<< "$FOUND" | tr -d ' ') different). The first ones:" >&2

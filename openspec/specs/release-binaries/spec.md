@@ -8,12 +8,12 @@ Keeps the account name and the folders of the machine that builds a release out 
 
 ### Requirement: A released binary holds no path of the build machine
 
-Before it signs, the build of a release SHALL take the debug entries of the symbol table out of the binary, and every runtime search path that is neither in `/usr/lib` nor relative to the binary (it begins with `@`). The binary SHALL run as before.
+Before it signs, the build of a release SHALL take the debug entries of the symbol table out of the binary, and every runtime search path that is neither in `/usr/lib` nor relative to the binary (it begins with `@`). It SHALL do so for each architecture by itself, also when their search paths differ. The binary SHALL run as before. When a step fails, the file SHALL stay as it was.
 
 The check SHALL then fail when one of these is left, a closed list:
 
-- a text, anywhere in the raw bytes of the file, that begins with `/Users/`, `/var/folders/`, the home folder of the account that builds, or the folder of the project
-- a runtime search path that is neither in `/usr/lib` nor relative to the binary
+- a text, anywhere in the raw bytes of the file, that begins with `/Users/`, `/var/folders/`, the home folder of the account that builds, or the folder of the project, also when the project was reached through a link
+- a runtime search path of any of its architectures that is neither in `/usr/lib` nor relative to the binary
 
 When the file is missing, is no Mach-O binary or cannot be read, the check SHALL fail as well. It SHALL NOT report that nothing was found.
 
@@ -28,6 +28,18 @@ When the file is missing, is no Mach-O binary or cannot be read, the check SHALL
 - **WHEN** the paths are taken out
 - **THEN** the check fails before and passes after, the first two search paths are still there, the last two are not, the signature is valid, and the program runs
 
+##### Example: architectures that differ
+
+- **GIVEN** the pairs arm64 and x86_64, and arm64e and x86_64, and the search path `/opt/toolchain/lib` in only one of the two, once in each
+- **WHEN** the paths are taken out
+- **THEN** the check fails before and passes after, and both architectures are still there
+
+##### Example: the same search path twice, and one architecture
+
+- **GIVEN** a program for arm64 only, with the search path `/opt/aa/lib` twice
+- **WHEN** the paths are taken out
+- **THEN** the check passes
+
 #### Scenario: A path is left
 
 - **WHEN** the code of the binary holds a path, or a search path was not taken out
@@ -39,9 +51,18 @@ When the file is missing, is no Mach-O binary or cannot be read, the check SHALL
 | ------------ | --------- |
 | a text `/Users/example/file.swift` | fails |
 | a text `/var/folders/xy/file.o` | fails |
-| a text in the home folder of the account | fails |
-| a text in the folder of the project | fails |
 | the search path `/opt/toolchain/lib` | fails |
+
+##### Example: a home folder and a project in another place
+
+- **GIVEN** the home folder `/opt/homes/a+b`, and a project below `/private/tmp` that is reached through a link
+
+| Text in the program | The check |
+| ------------------- | --------- |
+| a file in the home folder | fails |
+| a file in the real folder of the project | fails |
+| a file under the path of the link | fails |
+| `/opt/homes/other` | passes |
 
 #### Scenario: The check cannot be made
 
