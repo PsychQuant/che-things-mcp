@@ -67,7 +67,7 @@ Each point is explained below.
   | One search (same text, same number of results), each measured once at a load average of 20 to 45 | about 82 s | about 6 s |
   | Two searches and one `get_tags`, sent together, until the last answer | not measured | about 20 s; about 50 s in another run, a few minutes after the Mac was restarted |
 
-  Most of the time goes into Things 3 reading out the to-dos (#47), and calls wait for each other. When the Mac is busy it takes much longer: under heavy load (load average about 680) one search with 1.8.0 took 79 s, two searches sent together took 142 and 143 s, and the `get_tags` sent with them failed after waiting 120 s (#17).
+  Most of the time goes into Things 3 reading out the to-dos (#47), and calls wait for each other. When the Mac is busy it takes much longer: one search with 1.8.0 took 79 s at a load average of about 680; at about 380 to 530, two searches sent together took 142 and 143 s, and the `get_tags` sent with them failed after waiting 120 s (#17).
 
 - `get_selected_todos` still reads item by item, now from one reading of the selection, so that a click during the call cannot mix two to-dos.
 
