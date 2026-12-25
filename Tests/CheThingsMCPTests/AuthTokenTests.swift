@@ -59,7 +59,7 @@ extension ThingsManager {
 
 final class AuthTokenTests: XCTestCase {
 
-    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+    private static let id = "ExampleToDoId000000001"
     private static let checklist = #"{"id": "\#(id)", "items": ["a"]}"#
 
     private final class URLs: @unchecked Sendable { var all: [String] = [] }

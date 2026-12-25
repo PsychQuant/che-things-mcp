@@ -42,7 +42,7 @@ final class AppleScriptTextTests: XCTestCase {
 
     func testValidatedIDAcceptsThingsIDForms() throws {
         // Observed form (22 alphanumerics) and UUID-style ids from older data.
-        XCTAssertEqual(try AppleScriptText.validatedID("57BMhr9XYnzqypyo1uWFfY"), "57BMhr9XYnzqypyo1uWFfY")
+        XCTAssertEqual(try AppleScriptText.validatedID("ExampleToDoId000000001"), "ExampleToDoId000000001")
         XCTAssertEqual(try AppleScriptText.validatedID("5A1C3B2D-0E4F-4A6B-9C8D-112233445566"),
                        "5A1C3B2D-0E4F-4A6B-9C8D-112233445566")
     }
