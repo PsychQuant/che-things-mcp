@@ -65,16 +65,17 @@ final class ThingsUnavailableErrorTests: XCTestCase {
         final class Recorder: @unchecked Sendable { var created = false }
         func nothingCreated(_ cause: ThingsError) -> ThingsError { .creationFailed(.nothing, cause: cause) }
         let notFound = nothingCreated(.invalidParameter("Project 'Work' not found"))
-        let cases: [(answer: String, expected: ThingsError?)] = [
-            ("return 0", notFound),
-            ("return 1", nil),
-            ("return 2", nil),
-            (#"error "x" number -1728"#, notFound),
-            (#"error "x" number -600"#, nothingCreated(.thingsNotRunning)),
-            (#"error "x" number -1743"#, nothingCreated(.automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath()))),
-            (#"error "x" number -1712"#, .notStarted),
+        let cases: [(answer: String, expected: ThingsError?, installed: Bool)] = [
+            ("return 0", notFound, true),
+            ("return 1", nil, true),
+            ("return 2", nil, true),
+            (#"error "x" number -1728"#, notFound, true),
+            (#"error "x" number -1728"#, nothingCreated(.thingsNotInstalled), false),
+            (#"error "x" number -600"#, nothingCreated(.thingsNotRunning), true),
+            (#"error "x" number -1743"#, nothingCreated(.automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath())), true),
+            (#"error "x" number -1712"#, .notStarted, true),
         ]
-        for (answer, expected) in cases {
+        for (answer, expected, installed) in cases {
             let recorder = Recorder()
             let manager = ThingsManager(runScript: { script in
                 guard script.contains("whose name is \"Work\"") else { recorder.created = true; return "id" }
@@ -85,8 +86,8 @@ final class ThingsUnavailableErrorTests: XCTestCase {
                     throw ThingsError.scriptError("not run, it would address Things 3: \(local)")
                 }
                 return try await AppleScriptRunner.run("on question()\n\(answer)\nend question\n\(local)",
-                                                       isThingsInstalled: { true })
-            }, openURL: { _ in })
+                                                       isThingsInstalled: { installed })
+            }, openURL: { _ in }, isThingsInstalled: { installed })
             var error: ThingsError?
             do { _ = try await manager.addTodo(name: "n", projectName: "Work") } catch let e as ThingsError { error = e } catch { XCTFail("\(error)") }
             XCTAssertEqual(error, expected, answer)

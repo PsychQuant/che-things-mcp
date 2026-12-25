@@ -38,7 +38,7 @@ public enum AppVersion {
                                and store it in the keychain, in place of an older one.
 
         DESCRIPTION:
-            This MCP server provides 47 tools for managing Things 3:
+            This MCP server provides 48 tools for managing Things 3:
             - Task CRUD operations (add, update, complete, delete, search)
             - Project and Area management
             - Tag management with hierarchy support

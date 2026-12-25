@@ -167,7 +167,7 @@ public indirect enum ThingsError: Error, LocalizedError, Equatable {
         case .thingsNotInstalled:
             return "Things 3 is not installed. Please install it from the Mac App Store."
         case .thingsNotRunning:
-            return "Things 3 is not running. Open Things 3 before you try again."
+            return "Things 3 is not running. Open Things 3 first."
         case .notStarted:
             return """
             Not started, and nothing was done: Things 3 was busy or did not answer in time. \

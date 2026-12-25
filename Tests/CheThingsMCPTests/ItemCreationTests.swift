@@ -123,7 +123,7 @@ final class ItemCreationTests: XCTestCase {
                 let text = await outcome(create, manager(kind, Things(move: #"error "It broke." number \#(number)"#)))
                 XCTAssertTrue(text.hasPrefix("Created with the id NEW1, but not finished. Do not create it again"), "\(name): \(text)")
                 XCTAssertTrue(text.hasSuffix(cause), "\(name): \(text)")
-                XCTAssertFalse(text.contains("retry"), "\(name): \(text)")
+                XCTAssertFalse(text.contains("retry") || text.contains("try again"), "\(name): \(text)")
             }
             let timeout = await outcome(create, manager(kind, Things(move: #"error "x" number -1712"#)))
             XCTAssertEqual(timeout, ThingsError.resultUnknown.localizedDescription, name)

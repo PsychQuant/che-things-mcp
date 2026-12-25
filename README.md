@@ -11,7 +11,7 @@
 
 ## Features
 
-- **47 tools** for comprehensive Things 3 management
+- **48 tools** for comprehensive Things 3 management
 - **Native AppleScript** integration for reliable data access
 - **Universal Binary** supporting both Apple Silicon and Intel Macs
 - **Zero dependencies** at runtime - just the binary
@@ -157,7 +157,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 
 ---
 
-## All 47 Tools
+## All 48 Tools
 
 <details>
 <summary><b>List Access (7)</b></summary>
@@ -301,7 +301,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 | `move_todos_batch` | Move multiple to-dos to a different list/project |
 | `update_todos_batch` | Update multiple to-dos |
 
-A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results. For `create_todos_batch`, the error of a failed item says that nothing was created, that the to-do was created, or that this is not known. When it was created, `id` holds its id if that could be read:
+A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results. For `create_todos_batch`, the error of a failed item says that nothing was created, that the to-do was created, or that this is not known. When it was created, `id` holds its id if that could be read. An answer of `create_todos_batch`:
 ```json
 {
   "total": 3,
@@ -310,7 +310,7 @@ A value of the wrong type refuses the whole call: the error names its place, and
   "results": [
     {"index": 0, "success": true, "id": "ABC123"},
     {"index": 1, "success": true, "id": "DEF456"},
-    {"index": 2, "success": false, "error": "To-do not found with ID: XYZ"}
+    {"index": 2, "success": false, "error": "Nothing was created. Invalid parameter: Area 'Home' not found"}
   ]
 }
 ```

@@ -54,7 +54,7 @@ Before `add_todo` or an item of `create_todos_batch` creates a to-do in an area 
 When `add_todo`, `add_project` or an item of `create_todos_batch` fails, the error SHALL say which of these three holds: nothing was created; the item was created, with its id; or it is not known whether it was created. The error for a request that was not started and the error for a started request without an answer say this already, and SHALL stay as they are. Every other error SHALL begin with it:
 
 - Nothing was created: the error came before the script that creates the item, or that script was refused because of the missing Automation permission or because Things 3 is not installed.
-- Created, with the id: an error other than -1712 came after the item was made. The error SHALL say not to create it again, and SHALL name the cause by the number of the error. When the id could not be read, the error SHALL say so.
+- Created, with the id: an error other than -1712 came after the item was made. The error SHALL say not to create it again, and SHALL name the cause by the number of the error, with one exception: for -1743 it SHALL give the message of the system, because the usual error for a missing permission asks to retry the call. When the id could not be read, the error SHALL say so.
 - Not known: making the item failed with any other error.
 
 When the error of an item of a batch gives an id, the field `id` of that item SHALL hold it as well. An argument of the wrong type, and a call of `add_todo` or `add_project` without a `name`, are refused before the tool begins, with errors of their own.
@@ -80,7 +80,7 @@ No error for an item that was created, or for which that is not known, SHALL ask
 
 - **GIVEN** an item that got the id `NEW1`
 - **WHEN** the move to its area or list fails with -1728, -600 or -1743
-- **THEN** the error begins with `Created with the id NEW1, but not finished. Do not create it again`, and for -600 it says that Things 3 is not running; with -1712 it is the error for a started request
+- **THEN** the error begins with `Created with the id NEW1, but not finished. Do not create it again`, for -600 it says that Things 3 is not running, for -1728 and -1743 it ends with the message of the system, and none of them speaks of trying again; with -1712 it is the error for a started request
 
 ##### Example: the id cannot be read
 
