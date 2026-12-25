@@ -51,7 +51,7 @@ Download the binary as in [Register the binary yourself](#option-b-register-the-
 
 The plugin downloads the binary to `~/bin/CheThingsMCP`, and the newer one when an update of the plugin asks for it. Claude Code does not update plugins of this marketplace by itself unless you turn that on: `/plugin` > **Marketplaces** > `psychquant-claude-plugins` > auto-update. Without it, run `claude plugin update che-things-mcp@psychquant-claude-plugins` now and then.
 
-If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-releases-after-v171) first. If you use an auth token, do not install the plugin yet: it installs CheThingsMCP v1.7.1, which does not read the keychain. Wait until the CheThingsMCP it installs is newer; the version number of the plugin itself is a different one.
+If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-v180-and-later) first.
 
 #### Option B: Register the binary yourself
 
@@ -114,7 +114,7 @@ Some operations (like checklist management) require a Things3 auth token.
 2. Go to **General** → **Enable Things URLs**
 3. Click **Manage** and copy your token
 
-### Storing it (releases after v1.7.1)
+### Storing it (v1.8.0 and later)
 
 Run this in a terminal. It asks for the token: copy it in Things 3, paste it and press Return. What comes after a line break is ignored. Do not type the token after the command: it then stores nothing, and the token stays in the shell history.
 
@@ -122,7 +122,7 @@ Run this in a terminal. It asks for the token: copy it in Things 3, paste it and
 ~/bin/CheThingsMCP --store-auth-token
 ```
 
-It stores the token in the macOS keychain, in place of an older one. The token does not appear on the screen, in the shell history or in a conversation. Versions up to v1.7.1 do not have this command and start the server instead; `~/bin/CheThingsMCP --help` lists it when yours has it. When the server runs from another place, as with the `.mcpb` file, use the command that `check_auth_status` prints: it has the right path.
+It stores the token in the macOS keychain, in place of an older one. The token does not appear on the screen, in the shell history or in a conversation. Versions before v1.8.0 do not have this command and start the server instead; `~/bin/CheThingsMCP --help` lists it when yours has it. When the server runs from another place, as with the `.mcpb` file, use the command that `check_auth_status` prints when no token is set or the token is in the keychain: it has the right path.
 
 The tool `set_auth_token` stores a token in the keychain too, but the token then passes through the conversation. It works only while there is no token: **it never replaces one**. To replace a token, run the command above, or change the environment variable below if you use it.
 
@@ -130,7 +130,7 @@ The tool `set_auth_token` stores a token in the keychain too, but the token then
 
 ### With an environment variable
 
-A token in the environment variable `THINGS3_AUTH_TOKEN` goes before the one in the keychain. Up to v1.7.1 this is the only way to keep a token.
+A token in the environment variable `THINGS3_AUTH_TOKEN` goes before the one in the keychain. Before v1.8.0 this is the only way to keep a token.
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
@@ -369,9 +369,9 @@ When creating or updating tasks:
 
 ## When Things 3 Is Slow
 
-Requests to Things 3 run one at a time, in the order in which they arrive. A tool call does not wait without an end (releases after v1.7.1):
+Requests to Things 3 run one at a time, in the order in which they arrive. A tool call does not wait without an end (v1.8.0 and later):
 
-- **Its turn does not come within 120 seconds**: the call fails with `Not started, and nothing was done`. You can try again.
+- **It has waited 120 seconds for its turn**, all the requests of the call together: the request fails with `Not started, and nothing was done`. You can try again.
 - **It has started, and there is no answer within 300 seconds, or Things 3 does not answer a single question within about 120 seconds**: the call fails and says that the change may have been made or may still be made. Check in Things 3 before you try again.
 
 In a batch, each item has its own error, and after one of these errors the items that are left are not started. When you cancel a call, what has not started is dropped; what is running goes on.
@@ -400,6 +400,7 @@ This extension:
 
 | Version | Changes |
 |---------|---------|
+| v1.8.0 | **Dates, token and waiting.** Dates are stored as the day that was given, in every region, and a date that could mean two days is refused (#7). The auth token can stay in the macOS keychain, with `--store-auth-token` (#18). `search_todos` and four other tools read in bulk (#6), and a call no longer waits for Things 3 without an end (#8). Wrong argument types, and names with a comma in `tags`, are refused (#20, #13); `get_todos_in_area` no longer lists projects (#16). |
 | v1.7.1 | **No more multi-minute stalls** (#5). AppleScript runs on the main thread (it stalled for 120 s or more on a background queue); `get_tags` and `get_areas` read in bulk. Tool calls now run one at a time, so a slow tool delays the others (#8). |
 | v1.7.0 | **Automation permission.** A refused Apple Events call now returns an actionable error naming Things 3, the binary path and the fix, instead of the raw AppleScript message. New `--setup` and `--print-tcc-path`. Release binary is Developer ID signed and notarized, with an embedded Info.plist and the Apple Events entitlement. `--help` now names the Automation permission (it said Accessibility). |
 | v1.6.2 | **Bug fix.** Fixed `add_project` failing with AppleScript error when `area` parameter is provided. Uses create-then-move pattern. |
