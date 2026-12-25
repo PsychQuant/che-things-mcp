@@ -75,6 +75,20 @@ final class PlistAndHelpTests: XCTestCase {
                        "mcpb/manifest.json version must be bumped together with AppVersion.current")
     }
 
+    /// Issue 45. Other tests compare the number of tools of the server with 48.
+    func testTheTextsGiveTheNumberOfToolsInTheManifest() throws {
+        let manifest = try jsonObject("mcpb/manifest.json")
+        let count = try XCTUnwrap(manifest["tools"] as? [Any]).count
+        XCTAssertEqual(count, 48)
+        XCTAssertTrue(try XCTUnwrap(manifest["long_description"] as? String).contains("providing \(count) tools"))
+        XCTAssertTrue(AppVersion.helpMessage.contains("provides \(count) tools"))
+        let readme = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("README.md"), encoding: .utf8)
+        XCTAssertTrue(readme.contains("**\(count) tools**"))
+        XCTAssertTrue(readme.contains("## All \(count) Tools"))
+    }
+
     private func jsonObject(_ relativePath: String) throws -> [String: Any] {
         let repoRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
