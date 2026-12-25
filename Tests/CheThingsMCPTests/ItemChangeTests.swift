@@ -86,6 +86,8 @@ final class ItemChangeTests: XCTestCase {
             XCTAssertEqual(second, "\(Self.partly) AppleScript error: It broke.", name)
             let stopped = await outcome(manager(failing: 2, number: -600), change)
             XCTAssertEqual(stopped, "\(Self.partly) \(ThingsError.thingsNotRunning.localizedDescription)", name)
+            let refused = await outcome(manager(failing: 2, number: -1743), change)
+            XCTAssertTrue(refused.hasPrefix("\(Self.partly) Not authorized to control Things 3"), "\(name): \(refused)")
             let timeout = await outcome(manager(failing: 2, number: -1712), change)
             XCTAssertEqual(timeout, ThingsError.resultUnknown.localizedDescription, name)
         }

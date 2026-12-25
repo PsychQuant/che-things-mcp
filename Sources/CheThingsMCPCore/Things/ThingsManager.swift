@@ -946,7 +946,10 @@ public actor ThingsManager {
         """)
         guard output.contains(AppleScriptText.recordSeparator) else { return output }
         let failure = try Self.records(in: output, fieldCount: 2)[0]
-        throw ThingsError.partlyChanged(cause: cause(number: failure[1], message: failure[0]))
+        // Unlike a creation, a change can be made again, so the text that asks to retry may stand here.
+        throw ThingsError.partlyChanged(cause: ThingsError.authorizationError(
+            errorNumber: Int(failure[1]), message: failure[0], binaryPath: AutomationSetup.currentBinaryPath())
+            ?? cause(number: failure[1], message: failure[0]))
     }
 
     /// The error for the number and the text that a script has handed on.
