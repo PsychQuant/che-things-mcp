@@ -444,10 +444,10 @@ Release binaries are signed with a Developer ID Application certificate (Hardene
 **Per release:**
 
 ```bash
-make release-signed    # tests -> universal build -> content check -> sign -> entitlements check -> notarize -> .mcpb
+make release-signed    # tests -> universal build -> content check -> paths out -> sign -> entitlements check -> notarize -> .mcpb
 ```
 
-Before anything is signed, `scripts/build-mcpb.sh` checks every architecture slice of the build: it must contain the current version, the `--print-tcc-path` code and the embedded Info.plist, so an old build left in `.build` cannot be shipped under a new version number. `scripts/sign-and-notarize.sh` then checks that the **signed** binary carries `com.apple.security.automation.apple-events` as `true` before it submits to Apple, and that the submission ended with `status: Accepted`.
+Before anything is signed, `scripts/build-mcpb.sh` checks every architecture slice of the build: it must contain the current version, the `--print-tcc-path` code and the embedded Info.plist, so an old build left in `.build` cannot be shipped under a new version number. `scripts/build-paths.sh` then takes the paths of the build machine out of the binary (debug entries and search paths of the toolchain), and the build stops when one is left. `scripts/sign-and-notarize.sh` then checks that the **signed** binary carries `com.apple.security.automation.apple-events` as `true` before it submits to Apple, and that the submission ended with `status: Accepted`.
 
 **Verify the result:**
 

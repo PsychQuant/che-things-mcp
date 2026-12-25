@@ -28,6 +28,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 ENTITLEMENTS="${ENTITLEMENTS:-$PROJECT_DIR/Sources/CheThingsMCP/Entitlements.plist}"
 
+# Pre-flight: no path of the build machine (issue 53). First, and here too although build-mcpb.sh has done
+# it, because this script can be run by itself: what Apple has notarized is meant to be published.
+"$SCRIPT_DIR/build-paths.sh" check "$BINARY"
+
 # Pre-flight: required env vars
 if [[ -z "${DEVELOPER_ID:-}" ]]; then
     echo "Error: DEVELOPER_ID is not set." >&2
