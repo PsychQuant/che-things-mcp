@@ -74,6 +74,10 @@ UNIVERSAL_BINARY="$SERVER_DIR/CheThingsMCP"
 rm -f "$UNIVERSAL_BINARY"
 cp "$BUILT_BINARY" "$UNIVERSAL_BINARY"
 chmod +x "$UNIVERSAL_BINARY"
+# Take out the paths of this machine and look for what is left (issue 53). Both before signing: the first
+# changes the file, and a binary that fails the second must not be signed or packed.
+"$SCRIPT_DIR/build-paths.sh" remove "$UNIVERSAL_BINARY"
+"$SCRIPT_DIR/build-paths.sh" check "$UNIVERSAL_BINARY"
 echo "Created Universal Binary: $UNIVERSAL_BINARY"
 
 # Step 3.5: Sign + notarize for distribution.
