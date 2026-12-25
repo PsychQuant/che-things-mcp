@@ -13,18 +13,20 @@
 #
 # `remove` changes the file, so it has to run before the real signature. The names of functions stay, so
 # a crash report still shows them. The script needs only the Xcode command line tools and knows nothing
-# about this project: it can be copied to another repository, into a folder below the project folder.
+# about this project: it can be copied to another repository, into a folder that stands directly in the
+# project folder.
 
 set -euo pipefail
 export LC_ALL=C
+unset CDPATH
 
 fail() { echo "Error: $*" >&2; exit 2; }
 
 [[ $# -eq 2 ]] || fail "usage: $0 remove|check <path/to/binary>"
 COMMAND="$1"
 BINARY="$2"
-PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-REAL_PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd -P)"   # another one when it was reached through a link
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || fail "could not find the project folder"
+REAL_PROJECT_DIR="$(cd "$PROJECT_DIR" && pwd -P)" || fail "could not find the project folder"   # another one behind a link
 [[ -f "$BINARY" ]] || fail "binary not found at $BINARY"
 ARCHS="$(lipo -archs "$BINARY" 2>/dev/null)" || fail "$BINARY is not a Mach-O binary"
 
@@ -33,7 +35,9 @@ ARCHS="$(lipo -archs "$BINARY" 2>/dev/null)" || fail "$BINARY is not a Mach-O bi
 # one architecture when the file holds exactly the one of this Mac.
 foreign_search_paths() {
     local commands
-    commands="$(otool -arch all -l "$1")" || return 1
+    commands="$(otool -arch all -l "$1" 2>&1)" || return 1
+    # otool ends with 0 for a file that is cut off, and says so in its output.
+    [[ "$commands" != *"past end of file"* && "$commands" != *"truncated or malformed"* ]] || return 1
     sed -nE '/cmd LC_RPATH$/,/ path /s/^ *path (.*) \(offset [0-9]+\)$/\1/p' <<< "$commands" \
         | awk '!/^@/ && !/^\/usr\/lib(\/|$)/ && !seen[$0]++'
 }
@@ -53,9 +57,11 @@ left_paths() {
 
 case "$COMMAND" in
 remove)
-    WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/build-paths.XXXXXXXX")"
+    # The new file takes the place of the old one, so a link would lose its target.
+    [[ ! -L "$BINARY" ]] || fail "$BINARY is a link; give the file itself"
+    WORKDIR="$(mktemp -d "${TMPDIR:-/tmp}/build-paths.XXXXXXXX")" || fail "could not make a folder for temporary files"
     trap 'rm -rf "$WORKDIR"' EXIT
-    mkdir "$WORKDIR/slices" "$WORKDIR/whole"
+    mkdir "$WORKDIR/slices" "$WORKDIR/whole" || fail "could not make a folder for temporary files"
     # One architecture after the other: their search paths can differ, and install_name_tool refuses a
     # path that one of them does not have.
     for arch in $ARCHS; do
@@ -75,11 +81,15 @@ remove)
         done
     done
     RESULT="$WORKDIR/whole/$(basename "$BINARY")"
-    lipo -create "$WORKDIR/slices"/* -output "$RESULT" || fail "could not put $BINARY together again"
-    chmod +x "$RESULT"
+    if [[ "$ARCHS" == *" "* ]]; then
+        lipo -create "$WORKDIR/slices"/* -output "$RESULT" || fail "could not put $BINARY together again"
+    else
+        mv "$WORKDIR/slices/$ARCHS" "$RESULT" || fail "could not put $BINARY together again"
+    fi
+    chmod "$(stat -f %Lp "$BINARY")" "$RESULT" || fail "could not set the permissions of $BINARY"
     # The changes break the signature of the linker, and arm64 does not run a binary without a valid one.
     codesign --force --sign - "$RESULT" || fail "could not sign $BINARY ad-hoc"
-    # Only now, so that a failure leaves the binary as it was. mv gives it a new inode: the kernel kills a
+    # Only now, so that a failure before this step leaves the binary as it was. mv gives it a new inode: the kernel kills a
     # binary that was changed in place while its old signature is cached.
     mv -f "$RESULT" "$BINARY" || fail "could not replace $BINARY"
     ;;

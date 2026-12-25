@@ -48,9 +48,10 @@ final class BuildPathsTests: XCTestCase {
         return binary.path
     }
 
-    private func buildPaths(_ command: String, _ binary: String, in scripts: URL = scripts, home: String = NSHomeDirectory()) throws -> (status: Int32, output: String) {
+    private func buildPaths(_ command: String, _ binary: String, in scripts: URL = scripts, home: String = NSHomeDirectory(),
+                            tools: String = "/usr/bin", temporary: String = NSTemporaryDirectory()) throws -> (status: Int32, output: String) {
         try run("/bin/bash", [scripts.appendingPathComponent("build-paths.sh").path, command, binary],
-                environment: ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home, "TMPDIR": NSTemporaryDirectory()])
+                environment: ["PATH": "\(tools):/usr/bin:/bin:/usr/sbin:/sbin", "HOME": home, "TMPDIR": temporary])
     }
 
     // spectra-scenario: release-binaries / Paths are taken out / debug entries and search paths
@@ -104,9 +105,13 @@ final class BuildPathsTests: XCTestCase {
         let place = try XCTUnwrap(data.range(of: Data("/opt/ab/lib".utf8)))
         data.replaceSubrange(place, with: Data("/opt/aa/lib".utf8))
         try data.write(to: URL(fileURLWithPath: binary))
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary)
         let removed = try buildPaths("remove", binary)
         XCTAssertEqual(removed.status, 0, removed.output)
         XCTAssertEqual(try buildPaths("check", binary).status, 0)
+        // Neither the kind of file nor its permissions change.
+        XCTAssertTrue(try run("/usr/bin/xcrun", ["lipo", "-info", binary]).output.hasPrefix("Non-fat file"))
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: binary)[.posixPermissions] as? Int, 0o700)
     }
 
     // spectra-scenario: release-binaries / A path is left / a home folder and a project in another place
@@ -153,6 +158,27 @@ final class BuildPathsTests: XCTestCase {
             }
         }
         XCTAssertEqual(try buildPaths("other", program(printing: "hello")).status, 2)
+        // The first 700 bytes of a program: the list of its search paths is cut off.
+        let whole = try program(printing: "hello", ["-Wl,-rpath,/opt/toolchain/lib"], for: ["arm64"])
+        XCTAssertEqual(try run("/usr/bin/xcrun", ["strip", "-S", whole]).status, 0)
+        try Data(contentsOf: URL(fileURLWithPath: whole)).prefix(700).write(to: text)
+        XCTAssertEqual(try buildPaths("check", text.path).status, 2)
+    }
+
+    // spectra-scenario: release-binaries / Taking out does not work / a tool, the folder for temporary files, a link
+    func testAFailureLeavesTheFileAsItWas() throws {
+        let binary = try program(printing: "hello", ["-Wl,-rpath,/opt/toolchain/lib"])
+        let link = folder.appendingPathComponent("link").path, tools = folder.appendingPathComponent("tools")
+        try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: binary)
+        try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: true)
+        let tool = tools.appendingPathComponent("install_name_tool").path
+        XCTAssertTrue(FileManager.default.createFile(atPath: tool, contents: Data("#!/bin/bash\nexit 1\n".utf8), attributes: [.posixPermissions: 0o755]))
+        let before = try Data(contentsOf: URL(fileURLWithPath: binary))
+        XCTAssertEqual(try buildPaths("remove", binary, tools: tools.path).status, 2)
+        XCTAssertEqual(try buildPaths("remove", binary, temporary: folder.path + "/missing").status, 2)
+        XCTAssertEqual(try buildPaths("remove", link).status, 2)
+        XCTAssertEqual(try Data(contentsOf: URL(fileURLWithPath: binary)), before)
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link), binary)
     }
 
     // spectra-scenario: release-binaries / Nothing is signed with a path in it / the signing script by itself

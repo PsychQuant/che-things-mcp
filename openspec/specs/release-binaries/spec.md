@@ -8,14 +8,14 @@ Keeps the account name and the folders of the machine that builds a release out 
 
 ### Requirement: A released binary holds no path of the build machine
 
-Before it signs, the build of a release SHALL take the debug entries of the symbol table out of the binary, and every runtime search path that is neither in `/usr/lib` nor relative to the binary (it begins with `@`). It SHALL do so for each architecture by itself, also when their search paths differ. The binary SHALL run as before. When a step fails, the file SHALL stay as it was.
+Before it signs, the build of a release SHALL take the debug entries of the symbol table out of the binary, and every runtime search path that is neither in `/usr/lib` nor relative to the binary (it begins with `@`). It SHALL do so for each architecture by itself, also when their search paths differ. The binary SHALL run as before, and its permissions and the kind of file, universal or for one architecture, SHALL stay. When a step before the replacement of the file fails, the file SHALL stay as it was. A link SHALL be refused, because the new file would take the place of the link and not of the binary.
 
 The check SHALL then fail when one of these is left, a closed list:
 
 - a text, anywhere in the raw bytes of the file, that begins with `/Users/`, `/var/folders/`, the home folder of the account that builds, or the folder of the project, also when the project was reached through a link
 - a runtime search path of any of its architectures that is neither in `/usr/lib` nor relative to the binary
 
-When the file is missing, is no Mach-O binary or cannot be read, the check SHALL fail as well. It SHALL NOT report that nothing was found.
+When the file is missing, is no Mach-O binary, is cut off or cannot be read, the check SHALL fail as well. It SHALL NOT report that nothing was found.
 
 #### Scenario: Paths are taken out
 
@@ -36,9 +36,20 @@ When the file is missing, is no Mach-O binary or cannot be read, the check SHALL
 
 ##### Example: the same search path twice, and one architecture
 
-- **GIVEN** a program for arm64 only, with the search path `/opt/aa/lib` twice
+- **GIVEN** a program for arm64 only, with the search path `/opt/aa/lib` twice, that only its owner may use
 - **WHEN** the paths are taken out
-- **THEN** the check passes
+- **THEN** the check passes, the file is still one for a single architecture, and its permissions are the same
+
+#### Scenario: Taking out does not work
+
+- **WHEN** a step fails, or the file is a link
+- **THEN** it ends with exit code 2, and the file and the link are as they were
+
+##### Example: a tool, the folder for temporary files, a link
+
+- **GIVEN** a program with a search path of the build machine, and a link to it
+- **WHEN** `install_name_tool` fails, when the folder for temporary files does not exist, and when the link is given
+- **THEN** it ends with exit code 2 each time, and the program has the same bytes as before
 
 #### Scenario: A path is left
 
@@ -71,8 +82,8 @@ When the file is missing, is no Mach-O binary or cannot be read, the check SHALL
 
 ##### Example: no file and no program
 
-- **WHEN** the check gets a path without a file, and a text file
-- **THEN** it ends with exit code 2 both times
+- **WHEN** the check gets a path without a file, a text file, and the first 700 bytes of a program
+- **THEN** it ends with exit code 2 each time
 
 ---
 ### Requirement: A binary with such a path is not signed
