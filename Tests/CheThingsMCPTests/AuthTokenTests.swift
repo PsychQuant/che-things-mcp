@@ -49,9 +49,11 @@ final class FakeAuthTokenItem: AuthTokenItem, @unchecked Sendable {
 extension ThingsManager {
     /// The manager of the tests that are not about the auth token.
     init(runScript: @escaping @Sendable (String) async throws -> String,
-         openURL: @escaping @Sendable (URL) -> Void, token: String? = nil) {
+         openURL: @escaping @Sendable (URL) -> Void, token: String? = nil,
+         isThingsInstalled: @escaping @Sendable () -> Bool = { true }) {
         self.init(runScript: runScript, openURL: openURL,
-                  authTokens: AuthTokens(environment: [:], item: FakeAuthTokenItem(token)))
+                  authTokens: AuthTokens(environment: [:], item: FakeAuthTokenItem(token)),
+                  isThingsInstalled: isThingsInstalled)
     }
 }
 

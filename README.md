@@ -51,7 +51,7 @@ Download the binary as in [Register the binary yourself](#option-b-register-the-
 
 The plugin downloads the binary to `~/bin/CheThingsMCP`, and the newer one when an update of the plugin asks for it. Claude Code does not update plugins of this marketplace by itself unless you turn that on: `/plugin` > **Marketplaces** > `psychquant-claude-plugins` > auto-update. Without it, run `claude plugin update che-things-mcp@psychquant-claude-plugins` now and then.
 
-If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-v180-and-later) first. If you use an auth token, do not install the plugin yet: it installs CheThingsMCP v1.7.1, which does not read the keychain. Wait until the CheThingsMCP it installs is newer; the version number of the plugin itself is a different one.
+If you registered the binary yourself before (Option B), remove that registration: `claude mcp remove --scope user che-things-mcp`. An auth token in its configuration goes with it, so [store the token](#storing-it-v180-and-later) first.
 
 #### Option B: Register the binary yourself
 
@@ -301,7 +301,7 @@ claude mcp add --scope user --transport stdio che-things-mcp \
 | `move_todos_batch` | Move multiple to-dos to a different list/project |
 | `update_todos_batch` | Update multiple to-dos |
 
-A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results:
+A value of the wrong type refuses the whole call: the error names its place, and no item is handled. A call that is accepted returns detailed results. For `create_todos_batch`, the error of a failed item says that nothing was created, that the to-do was created, or that this is not known. When it was created, `id` holds its id if that could be read:
 ```json
 {
   "total": 3,

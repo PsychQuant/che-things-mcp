@@ -63,14 +63,15 @@ final class ThingsUnavailableErrorTests: XCTestCase {
     /// to Things 3 and without the application.
     func testOnlyNoProjectAndMinus1728AreReportedAsNotFound() async {
         final class Recorder: @unchecked Sendable { var created = false }
-        let notFound = ThingsError.invalidParameter("Project 'Work' not found")
+        func nothingCreated(_ cause: ThingsError) -> ThingsError { .creationFailed(.nothing, cause: cause) }
+        let notFound = nothingCreated(.invalidParameter("Project 'Work' not found"))
         let cases: [(answer: String, expected: ThingsError?)] = [
             ("return 0", notFound),
             ("return 1", nil),
             ("return 2", nil),
             (#"error "x" number -1728"#, notFound),
-            (#"error "x" number -600"#, .thingsNotRunning),
-            (#"error "x" number -1743"#, .automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath())),
+            (#"error "x" number -600"#, nothingCreated(.thingsNotRunning)),
+            (#"error "x" number -1743"#, nothingCreated(.automationNotAuthorized(binaryPath: AutomationSetup.currentBinaryPath()))),
             (#"error "x" number -1712"#, .notStarted),
         ]
         for (answer, expected) in cases {

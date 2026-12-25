@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **`add_todo`, `add_project` and `create_todos_batch` create nothing when the area or list does not exist** (#38). The item was created first and moved after, so an unknown place gave an error although the item was there, and trying again made a second one. Things 3 is now asked for the place before, as for a project. An error now says what was created: nothing; the item, with its id, when a later step failed; or that it is not known. In a batch the id is also in `id`.
+
 ## [1.8.0] - 2026-12-25
 
 ### Calls that now fail or answer differently

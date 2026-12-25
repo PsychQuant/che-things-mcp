@@ -48,6 +48,8 @@ final class ScriptCompileTests: XCTestCase {
             ("getProjectsInArea(name)", { _ = try await $0.getProjectsInArea(areaName: text) }),
             ("addTodo", { _ = try await $0.addTodo(name: text, notes: text, dueDate: "2026-10-19", tags: [text],
                                                    listName: text, projectName: text, areaName: text, when: "tomorrow") }),
+            ("addTodo(area)", { _ = try await $0.addTodo(name: text, areaName: text) }),
+            ("addTodo(list)", { _ = try await $0.addTodo(name: text, listName: text) }),
             ("addProject", { _ = try await $0.addProject(name: text, notes: text, tags: [text], areaName: text, when: "2027-04-12") }),
             ("updateTodo", { try await $0.updateTodo(id: id, name: text, notes: text, dueDate: "2026-10-19", tags: [text], when: "2026-10-20") }),
             ("updateProject", { try await $0.updateProject(id: id, name: text, notes: text, tags: [text]) }),
