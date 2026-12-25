@@ -15,14 +15,14 @@ final class ScriptInterpolationGuardTests: XCTestCase {
     /// Built in this code from script text, constants, numbers and escaped values.
     private static let builtHere: Set<String> = [
         "listId", "listRef", "projectRef", "areaRef", "collection", "containerReads", "target", "keep",
-        "properties", #"properties.joined(separator: ", ")"#, #"updates.joined(separator: "\n            ")"#,
+        "properties", #"properties.joined(separator: ", ")"#, "reference", "lookup",
         #"statements.joined(separator: "\n        ")"#, "newItem", "makeCommand", "setup", "question", "moveCommand", "showCommand", "status", "varName",
         #"schedule?.setup ?? """#, #"due?.setup ?? """#, "variable", "year", "month", "day",
         "encodedItems", "encodedToken", "passOnUnanswered",
     ]
     /// The variables that hold parts of a script. What is added to one has to begin as a string
     /// literal, whose values are looked at like all others, or be one of the lines below.
-    private static let scriptParts = #/\b(?:[Ss]cript|updates|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
+    private static let scriptParts = #/\b(?:[Ss]cript|updates|lookup|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
     private static let addedStatements: Set<String> = [
         "updates += [due?.statement, schedule?.statement].compactMap { $0 }",
         "postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }",

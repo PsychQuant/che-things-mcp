@@ -95,6 +95,8 @@ public indirect enum ThingsError: Error, LocalizedError, Equatable {
     case automationNotAuthorized(binaryPath: String)
     /// A tool that creates a to-do or project failed because of `cause` (issue 38).
     case creationFailed(Created, cause: ThingsError)
+    /// A tool that changes several things of one item failed after the first change (issue 41).
+    case partlyChanged(cause: ThingsError)
 
     /// What a tool had created when it failed.
     public enum Created: Equatable, Sendable {
@@ -210,6 +212,8 @@ public indirect enum ThingsError: Error, LocalizedError, Equatable {
                 state = "It is not known whether the item was created. Check in Things 3 before you try again."
             }
             return "\(state) \(cause.localizedDescription)"
+        case .partlyChanged(let cause):
+            return "A part of the changes may have been made. Check in Things 3. \(cause.localizedDescription)"
         }
     }
 }
@@ -788,9 +792,7 @@ public actor ThingsManager {
             return output.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         let failure = try Self.records(in: output, fieldCount: 3)[0]
-        let cause = ThingsError.unavailableError(
-            errorNumber: Int(failure[2]), message: failure[1], isInstalled: isThingsInstalled) ?? .scriptError(failure[1])
-        throw ThingsError.creationFailed(.item(id: failure[0]), cause: cause)
+        throw ThingsError.creationFailed(.item(id: failure[0]), cause: cause(number: failure[2], message: failure[1]))
     }
 
     public func addTodo(
@@ -921,6 +923,38 @@ public actor ThingsManager {
 
     // MARK: - Update Operations
 
+    /// Makes `updates` on the item `reference`, one after the other, and returns what the script returns.
+    /// `lookup` is AppleScript that runs before the first of them. When a later one fails, the error says
+    /// that a part of the changes may have been made (issue 41). A timeout (-1712) stays one: its error
+    /// says that already (issue 8).
+    @discardableResult
+    private func change(_ target: String, _ reference: String, setup: String = "", lookup: String = "", updates: [String]) async throws -> String {
+        let statements = updates.flatMap { [$0, "set changesMade to changesMade + 1"] }
+        let output = try await executeAppleScript("""
+        \(setup)tell application "Things3"
+            set \(target) to \(reference)
+            \(lookup)
+            set changesMade to 0
+            try
+                \(statements.joined(separator: "\n        "))
+            on error errorText number errorNumber
+                if changesMade is 0 or errorNumber is -1712 then error errorText number errorNumber
+                return {{errorText, errorNumber as text}}
+            end try
+            return ""
+        end tell
+        """)
+        guard output.contains(AppleScriptText.recordSeparator) else { return output }
+        let failure = try Self.records(in: output, fieldCount: 2)[0]
+        throw ThingsError.partlyChanged(cause: cause(number: failure[1], message: failure[0]))
+    }
+
+    /// The error for the number and the text that a script has handed on.
+    private func cause(number: String, message: String) -> ThingsError {
+        ThingsError.unavailableError(errorNumber: Int(number), message: message, isInstalled: isThingsInstalled)
+            ?? .scriptError(message)
+    }
+
     public func updateTodo(
         id: String,
         name: String? = nil,
@@ -950,14 +984,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("No updates specified")
         }
 
-        let script = """
-        \(due?.setup ?? "")\(schedule?.setup ?? "")tell application "Things3"
-            set targetTodo to to do id "\(id)"
-            \(updates.joined(separator: "\n            "))
-        end tell
-        """
-
-        _ = try await executeAppleScript(script)
+        try await change("targetTodo", "to do id \"\(id)\"", setup: (due?.setup ?? "") + (schedule?.setup ?? ""), updates: updates)
     }
 
     public func updateProject(
@@ -984,14 +1011,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("No updates specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set targetProject to project id "\(id)"
-            \(updates.joined(separator: "\n            "))
-        end tell
-        """
-
-        _ = try await executeAppleScript(script)
+        try await change("targetProject", "project id \"\(id)\"", updates: updates)
     }
 
     // MARK: - Complete/Delete Operations
@@ -1154,14 +1174,7 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("No updates specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set targetArea to area id "\(id)"
-            \(updates.joined(separator: "\n            "))
-        end tell
-        """
-
-        _ = try await executeAppleScript(script)
+        try await change("targetArea", "area id \"\(id)\"", updates: updates)
     }
 
     public func deleteArea(id: String) async throws {
@@ -1225,6 +1238,7 @@ public actor ThingsManager {
         parentTagName: String? = nil
     ) async throws {
         let id = try AppleScriptText.validatedID(id)  // issue 9: ids enter script source
+        var lookup = ""
         var updates: [String] = []
 
         if let name = name {
@@ -1235,7 +1249,14 @@ public actor ThingsManager {
                 // Remove parent tag (make it a top-level tag)
                 updates.append("set parent tag of targetTag to missing value")
             } else {
-                updates.append("set parent tag of targetTag to tag \"\(escapeForAppleScript(parentName))\"")
+                lookup = """
+                try
+                    set parentTag to tag id (id of tag "\(escapeForAppleScript(parentName))")
+                on error number -1728
+                    return "not_found"
+                end try
+                """
+                updates.append("set parent tag of targetTag to parentTag")
             }
         }
 
@@ -1243,14 +1264,10 @@ public actor ThingsManager {
             throw ThingsError.invalidParameter("No updates specified")
         }
 
-        let script = """
-        tell application "Things3"
-            set targetTag to tag id "\(id)"
-            \(updates.joined(separator: "\n            "))
-        end tell
-        """
-
-        _ = try await executeAppleScript(script)
+        let answer = try await change("targetTag", "tag id \"\(id)\"", lookup: lookup, updates: updates)
+        if let parentTagName, answer.trimmingCharacters(in: .whitespacesAndNewlines) == "not_found" {
+            throw ThingsError.invalidParameter("Parent tag '\(parentTagName)' not found. Nothing was changed.")
+        }
     }
 
     public func deleteTag(id: String) async throws {
