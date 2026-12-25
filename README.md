@@ -372,7 +372,7 @@ When creating or updating tasks:
 Requests to Things 3 run one at a time, in the order in which they arrive. A tool call does not wait without an end (v1.8.0 and later):
 
 - **It has waited 120 seconds for its turn**, all the requests of the call together: the request fails with `Not started, and nothing was done`. You can try again.
-- **It has started, and there is no answer within 300 seconds, or Things 3 does not answer a single question within about 120 seconds**: the call fails and says that the change may have been made or may still be made. Check in Things 3 before you try again.
+- **It has started, and there is no answer within 300 seconds, or Things 3 does not answer a single question within about 120 seconds**: the call fails and says that the change may have been made or may still be made. Check in Things 3 before you try again. One case is different: when the question for a project, area or list before a to-do or project is created gets no answer, the call fails with `Not started, and nothing was done`.
 
 In a batch, each item has its own error, and after one of these errors the items that are left are not started. When you cancel a call, what has not started is dropped; what is running goes on.
 

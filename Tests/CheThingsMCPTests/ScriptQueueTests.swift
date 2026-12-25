@@ -114,6 +114,20 @@ final class ScriptQueueTests: XCTestCase {
         XCTAssertGreaterThan(shared.waiting, 0)
     }
 
+    // spectra-scenario: script-turns / A script gets no turn in time / a later script has only the time that is left
+    func testALaterScriptDoesNotGetTheWaitingTimeAgain() async throws {
+        let (slow, first) = try await occupyMainThread()
+        let log = Log(), shared = call(waiting: 30)
+        shared.waited(29.8)  // as the scripts before it did
+        let failure = await error { try await ScriptQueue.run(call: shared) { log.add("ran"); return .success("") } }
+        XCTAssertEqual(failure as? ThingsError, .notStarted)
+        XCTAssertEqual(slow.finished, 0, "with 30 seconds the slow script would have ended before")
+        slow.release()
+        _ = try await first.value
+        _ = try await ScriptQueue.run(call: call()) { .success("") }
+        XCTAssertEqual(log.all, [])
+    }
+
     // MARK: - Waiting for an answer
 
     // spectra-scenario: script-turns / A started script gets no answer in time / a change that is made later
@@ -130,7 +144,7 @@ final class ScriptQueueTests: XCTestCase {
 
     func testTheTwoErrorsSayWhetherAnythingWasDone() throws {
         let notStarted = try XCTUnwrap(ThingsError.notStarted.errorDescription)
-        XCTAssertTrue(notStarted.contains("Not started, and nothing was done"), notStarted)
+        XCTAssertTrue(notStarted.contains("Not started, and nothing was done: Things 3 was busy or did not answer in time"), notStarted)
         let unknown = try XCTUnwrap(ThingsError.resultUnknown.errorDescription)
         XCTAssertTrue(unknown.contains("had already started") && unknown.contains("may have been made"), unknown)
         XCTAssertFalse(unknown.contains("nothing was done"), unknown)

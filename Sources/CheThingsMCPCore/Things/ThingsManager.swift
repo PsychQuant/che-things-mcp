@@ -170,7 +170,7 @@ public indirect enum ThingsError: Error, LocalizedError, Equatable {
             return "Things 3 is not running. Open Things 3 before you try again."
         case .notStarted:
             return """
-            Not started, and nothing was done: Things 3 was still busy with an earlier request. \
+            Not started, and nothing was done: Things 3 was busy or did not answer in time. \
             Try again later.
             """
         case .resultUnknown:
@@ -288,6 +288,13 @@ public actor ThingsManager {
         return formatter
     }()
 
+    /// The first line of `on error errorText number errorNumber` around a read that may find nothing, such
+    /// as the project of a to-do: no answer in time, not running, connection lost and no permission are
+    /// passed on (issue 39). Every other number counts as empty. Things 3.25 gives -1728 for one item
+    /// without a project or area; parent tags, whole lists and other versions were not measured (issue 43).
+    static let passOnUnanswered =
+        "if errorNumber is in {-1712, -600, -609, -1743} then error errorText number errorNumber"
+
     /// AppleScript that lists every area as id, name, tag names, one list of texts for each.
     /// Reads each property for all areas in one Apple Event instead of three per area, with the same
     /// length check and per-area fallback as `tagsScript`; issue 5.
@@ -316,7 +323,8 @@ public actor ThingsManager {
     """
 
     /// AppleScript that lists every tag as id, name, parent tag name, one list of texts for each.
-    /// Reads each property for all tags in one Apple Event. If a bulk read fails or comes back with
+    /// Reads each property for all tags in one Apple Event. If the read of the parents fails with an error
+    /// that `passOnUnanswered` does not pass on, or a bulk read comes back with
     /// a different length than the id list (a Things version that refuses the bulk form, or tags
     /// changed between events), it reads tag by tag instead. Output matches the old per-item loop
     /// byte for byte on both paths (`LiveThingsQueryTests`, forced-fallback check); issue 5.
@@ -329,6 +337,8 @@ public actor ThingsManager {
         set allParents to {}
         try
             set allParents to name of parent tag of tags
+        on error errorText number errorNumber
+            \(passOnUnanswered)
         end try
         if (count of allNames) is not tagCount or (count of allParents) is not tagCount then
             set allNames to {}
@@ -339,6 +349,8 @@ public actor ThingsManager {
                 set parentName to ""
                 try
                     set parentName to name of parent tag of t
+                on error errorText number errorNumber
+                    \(passOnUnanswered)
                 end try
                 set end of allParents to parentName
             end repeat
@@ -444,41 +456,27 @@ public actor ThingsManager {
     }
 
     /// Bulk reads of project and area names for `todosScript`, with a per-item fallback when a bulk
-    /// read comes back short (it skips to-dos without a project or area). Used for lists and the
+    /// read comes back short (it skips to-dos without a project or area) or fails with an error that
+    /// `passOnUnanswered` does not pass on. Used for lists and the
     /// selection, which may hold completed to-dos: `to dos of projects` and `to dos of areas` list
     /// open to-dos only, so their names cannot come from the container lists (issue 6).
     private static func containerNameReads(collection: String) -> String {
         """
-            -- project/area need fallback due to potential errors
             set allProjects to {}
             set allAreas to {}
             try
                 set allProjects to name of project of \(collection)
-            on error
-                set todoItems to \(collection)
-                repeat with t in todoItems
-                    set projStr to ""
-                    try
-                        set projStr to name of project of t
-                    end try
-                    set end of allProjects to projStr
-                end repeat
+            on error errorText number errorNumber
+                \(passOnUnanswered)
             end try
 
             try
                 set allAreas to name of area of \(collection)
-            on error
-                set todoItems to \(collection)
-                repeat with t in todoItems
-                    set areaStr to ""
-                    try
-                        set areaStr to name of area of t
-                    end try
-                    set end of allAreas to areaStr
-                end repeat
+            on error errorText number errorNumber
+                \(passOnUnanswered)
             end try
 
-            -- Ensure project/area lists have correct length
+            -- A list that failed is empty, and one that skipped a to-do is short: read to-do by to-do
             if (count of allProjects) < todoCount then
                 set todoItems to \(collection)
                 set allProjects to {}
@@ -486,6 +484,8 @@ public actor ThingsManager {
                     set projStr to ""
                     try
                         set projStr to name of project of t
+                    on error errorText number errorNumber
+                        \(passOnUnanswered)
                     end try
                     set end of allProjects to projStr
                 end repeat
@@ -498,6 +498,8 @@ public actor ThingsManager {
                     set areaStr to ""
                     try
                         set areaStr to name of area of t
+                    on error errorText number errorNumber
+                        \(passOnUnanswered)
                     end try
                     set end of allAreas to areaStr
                 end repeat
@@ -564,6 +566,8 @@ public actor ThingsManager {
             set projectsWithArea to 0
             try
                 set projectsWithArea to count of (area of projects)
+            on error errorText number errorNumber
+                \(passOnUnanswered)
             end try
             set projectsMatched to 0
             set projAreas to {}
@@ -593,6 +597,8 @@ public actor ThingsManager {
                         set projAreaRef to area of project id (item i of allIds)
                         set projAreaId to id of projAreaRef
                         set projArea to name of projAreaRef
+                    on error errorText number errorNumber
+                        \(passOnUnanswered)
                     end try
                     set end of projAreas to projArea
                     set end of projAreaIds to projAreaId
@@ -1393,10 +1399,14 @@ public actor ThingsManager {
             set projStr to ""
             try
                 set projStr to name of project of t
+            on error errorText number errorNumber
+                \(passOnUnanswered)
             end try
             set areaStr to ""
             try
                 set areaStr to name of area of t
+            on error errorText number errorNumber
+                \(passOnUnanswered)
             end try
             set v to {id of t, name of t, notes of t, status of t, tag names of t}
             set end of output to {(item 1 of v) as text, (item 2 of v) as text, (item 3 of v) as text, (item 4 of v) as text, (item 5 of v) as text, dueStr as text, schedStr as text, compStr as text, projStr as text, areaStr as text}

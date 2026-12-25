@@ -18,7 +18,7 @@ final class ScriptInterpolationGuardTests: XCTestCase {
         "properties", #"properties.joined(separator: ", ")"#, #"updates.joined(separator: "\n            ")"#,
         #"statements.joined(separator: "\n        ")"#, "newItem", "makeCommand", "setup", "question", "moveCommand", "showCommand", "status", "varName",
         #"schedule?.setup ?? """#, #"due?.setup ?? """#, "variable", "year", "month", "day",
-        "encodedItems", "encodedToken",
+        "encodedItems", "encodedToken", "passOnUnanswered",
     ]
     /// The variables that hold parts of a script. What is added to one has to begin as a string
     /// literal, whose values are looked at like all others, or be one of the lines below.

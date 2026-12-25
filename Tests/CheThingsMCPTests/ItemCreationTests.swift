@@ -57,6 +57,7 @@ final class ItemCreationTests: XCTestCase {
     }
 
     // spectra-scenario: item-creation / The place is asked for first / an area and a list
+    // spectra-scenario: script-turns / A started script gets no answer in time / a question before something is created
     func testNothingIsCreatedWhenThePlaceIsMissingOrTheQuestionFails() async {
         let cases: [(answer: String, expected: @Sendable (String) -> String?)] = [
             ("return \"PLACE\"", { _ in nil }),

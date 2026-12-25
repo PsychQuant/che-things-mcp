@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **`add_todo`, `add_project` and `create_todos_batch` create nothing when the area or list does not exist** (#38). The item was created first and moved after, so an unknown place gave an error although the item was there, and trying again made a second one. Things 3 is now asked for the place before, as for a project. An error now says what was created: nothing; the item, with its id, when a later step failed; or that it is not known. In a batch the id is also in `id`.
+- **A read that Things 3 does not answer is an error, not an empty name** (#39). The to-do lists, `get_selected_todos`, `get_projects`, `get_projects_in_area` and `get_tags` took every error for "no project", "no area" or "no parent tag", so a timeout gave incomplete data that looked complete. No answer in time (-1712), Things 3 not running (-600), a lost connection (-609) and a missing permission (-1743) now make the call fail. Every other error still counts as empty, not only -1728, the one that Things 3.25 gives for a to-do without a project or area (#43).
+- **The error for a request that was not started names no cause that may be false** (#40): `Not started, and nothing was done: Things 3 was busy or did not answer in time.` It named an earlier request, also when Things 3 had only not answered the question whether the project of a new to-do exists.
 
 ## [1.8.0] - 2026-12-25
 
