@@ -38,7 +38,7 @@ public enum AppVersion {
                                and store it in the keychain, in place of an older one.
 
         DESCRIPTION:
-            This MCP server provides 47 tools for managing Things 3:
+            This MCP server provides 48 tools for managing Things 3:
             - Task CRUD operations (add, update, complete, delete, search)
             - Project and Area management
             - Tag management with hierarchy support
@@ -58,7 +58,7 @@ public enum AppVersion {
             - Things 3 app installed
             - Automation permission to control Things 3
               (System Settings > Privacy & Security > Automation). If a tool call fails with
-              "Not authorized to send Apple events", run `CheThingsMCP --setup` once.
+              "Not authorized to control Things 3", run `CheThingsMCP --setup` once.
 
         For more information: https://github.com/PsychQuant/che-things-mcp
         """
