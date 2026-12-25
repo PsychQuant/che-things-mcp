@@ -92,7 +92,7 @@ cp .build/release/CheThingsMCP ~/bin/
 
 Things 3 is controlled through Apple Events, so macOS asks for the **Automation** permission (System Settings > Privacy & Security > Automation). This is *not* the Accessibility permission.
 
-If a tool call fails with `Not authorized to send Apple events to Things3`:
+If a tool call fails with `Not authorized to control Things 3`:
 
 1. Open System Settings > Privacy & Security > Automation, find the app that launches this server (Claude Desktop, Claude Code, your terminal app or your editor) and turn on **Things 3** under it. Then retry the tool call.
 2. If that app has no entry, or you cannot turn it on: open Things 3 and run `~/bin/CheThingsMCP --setup` in the terminal app you actually use (Terminal.app, iTerm2, or the terminal inside your editor; not over SSH) and click **Allow**. That grants the terminal app. If the server is started by another app (Claude Desktop, for example), that app still needs its own entry from step 1.

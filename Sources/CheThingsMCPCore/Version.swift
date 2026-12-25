@@ -58,7 +58,7 @@ public enum AppVersion {
             - Things 3 app installed
             - Automation permission to control Things 3
               (System Settings > Privacy & Security > Automation). If a tool call fails with
-              "Not authorized to send Apple events", run `CheThingsMCP --setup` once.
+              "Not authorized to control Things 3", run `CheThingsMCP --setup` once.
 
         For more information: https://github.com/PsychQuant/che-things-mcp
         """
