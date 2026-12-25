@@ -63,6 +63,9 @@ final class ItemChangeTests: XCTestCase {
         // Had a change come before the question, its error would be the one that is reported.
         let first = await outcome(manager(parent: cases[1].0, failing: 1), Self.rename)
         XCTAssertEqual(first, cases[1].1)
+        // With a parent both changes are made: the second one is reached.
+        let second = await outcome(manager(failing: 2), Self.rename)
+        XCTAssertEqual(second, "\(Self.partly) \(broken)")
     }
 
     // spectra-scenario: item-changes / A later change fails / each tool

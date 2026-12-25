@@ -23,6 +23,9 @@ final class ScriptInterpolationGuardTests: XCTestCase {
     /// The variables that hold parts of a script. What is added to one has to begin as a string
     /// literal, whose values are looked at like all others, or be one of the lines below.
     private static let scriptParts = #/\b(?:[Ss]cript|updates|lookup|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
+    /// What is handed to `change(…)`, which puts it into a script: the reference and the lookup begin as a
+    /// string literal, and the updates come from the variable that is looked at above.
+    private static let changeParts = #/\bchange\("\w+",(?!\s*")|\bchange\(".*\bupdates:(?!\s*updates\b)|\blookup(?:\s*=|:)(?!\s*(?:"|lookup\b|String\b))/#
     private static let addedStatements: Set<String> = [
         "updates += [due?.statement, schedule?.statement].compactMap { $0 }",
         "postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }",
@@ -52,6 +55,7 @@ final class ScriptInterpolationGuardTests: XCTestCase {
             let joined = line.replacing(#"+ "\n""#, with: "")
             let statement = line.trimmingCharacters(in: .whitespaces)
             if joined.contains(#/"\s*\+\s*[A-Za-z_(]|[\w)\]]\s*\+\s*"/#)
+                || joined.contains(changeParts)
                 || (joined.contains(scriptParts) && !addedStatements.contains(statement)) { unsafe.append(statement) }
         }
         return unsafe
@@ -98,6 +102,10 @@ final class ScriptInterpolationGuardTests: XCTestCase {
             "    properties += name",
             "    postCreateStatements.append(name)",
             "    showCommand += name",
+            "    lookup = name",
+            #"    try await change("targetTag", name, updates: updates)"#,
+            #"    try await change("targetTag", "tag 1", lookup: name, updates: updates)"#,
+            #"    try await change("targetTag", "tag 1", updates: [name])"#,
             "func a() {\n    let id = try AppleScriptText.validatedID(id)\n}\nfunc b() {\n    delete to do id \"\\(id)\"\n}",
         ]
         for line in raw { XCTAssertEqual(Self.unsafeInterpolations(in: line).count, 1, line) }
