@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **MCP 2026-07-28** (#57), next to the older versions.
+
+### Changed
+- **macOS 15 is required** (#57), because swift-sdk 1.0 needs it. 1.8.0 is the last version for macOS 13 and 14.
+- **An idle server no longer wakes up.** It used to look for input every 10 ms, once for each open client session.
+- swift-sdk 1.x through [che-mcp-kit-swift](https://github.com/PsychQuant/che-mcp-kit-swift), and Swift 6 language mode. Building needs Swift 6.2.3.
+
 ### Fixed
+- **Text that begins with `data:` and has a comma is written as it is** (#57), for example the notes `data: age, sex and income`. It was refused, because the MCP library took it for binary data.
 - **`add_todo`, `add_project` and `create_todos_batch` create nothing when the area or list does not exist** (#38). The item was created first and moved after, so an unknown place gave an error although the item was there, and trying again made a second one. Things 3 is now asked for the place before, as for a project. An error now says what was created: nothing; the item, when a later step failed; or that it is not known. It gives the id of a created item when that could be read; in a batch the id is also in `id`. When the creation had started and Things 3 did not answer in time, the error says that the change may have been made, and gives no id.
 - **The error for a stopped Things 3 no longer asks to retry the call** (#44): `Things 3 is not running. Open Things 3 first.` The advice was wrong when the item had been created already.
 - **README, `--help` and the description of the Claude Desktop extension say 48 tools** (#45), the number that the server has. They said 47.

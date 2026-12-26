@@ -10,7 +10,7 @@ final class MCPIntegrationTests: XCTestCase {
     /// MCP Server binary 路徑
     private var binaryPath: String {
         // 從專案根目錄取得 binary 路徑
-        let packageRoot = URL(fileURLWithPath: #file)
+        let packageRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // CheThingsMCPTests
             .deletingLastPathComponent() // Tests
             .deletingLastPathComponent() // Package root
@@ -140,7 +140,7 @@ final class MCPIntegrationTests: XCTestCase {
 
         // 使用 DispatchGroup 來處理非同步讀取
         let group = DispatchGroup()
-        var outputData = Data()
+        nonisolated(unsafe) var outputData = Data()  // outputLock guards it
         let outputLock = NSLock()
 
         // 設定讀取 handler

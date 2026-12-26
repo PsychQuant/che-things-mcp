@@ -1,4 +1,4 @@
-import MCP
+import CheMCPKit
 
 /// Compares the arguments of a tool call with the `inputSchema` of the tool (issue 20).
 ///
@@ -41,8 +41,6 @@ enum ToolArguments {
         case .bool: return "true or false"
         case .int, .double: return "a number"
         case .string: return "text"
-        // The MCP library decodes a text to binary data when it takes it for a data: URL.
-        case .data: return "binary data (most text that begins with \"data:\" and has a comma arrives as that; begin it in another way)"
         case .array: return "a list"
         case .object: return "an object"
         }

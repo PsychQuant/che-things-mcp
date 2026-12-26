@@ -1,5 +1,5 @@
 import Foundation
-import MCP
+import CheMCPKit
 import XCTest
 @testable import CheThingsMCPCore
 
@@ -99,14 +99,13 @@ final class ToolCallTests: XCTestCase {
         XCTAssertTrue(tool.description?.contains("a value of the wrong type refuses the whole call") ?? false, tool.description ?? "")
     }
 
-    // spectra-scenario: tool-arguments / A value has another type than the schema / a text that the library takes for a data URL
-    func testATextThatTheLibraryTakesForADataURLIsRefusedNotSkipped() async throws {
+    /// swift-sdk before 1.0 took such a text for binary data, and the call was refused.
+    // spectra-scenario: tool-arguments / A text looks like a data URL / notes that begin with data:
+    func testATextThatLooksLikeADataURLIsText() async throws {
         for notes in ["data:text/plain,hello", "data: age, sex and income"] {
-            try await assertRefused("update_todo", #"{"id": "\#(Self.id)", "notes": "\#(notes)"}"#,
-                                    "notes must be text, not binary data (most text that begins with \"data:\" and has a comma arrives as that; begin it in another way)")
+            let reply = try await call("update_todo", #"{"id": "\#(Self.id)", "notes": "\#(notes)"}"#)
+            XCTAssertFalse(reply.isError, reply.text)
         }
-        let reply = try await call("update_todo", #"{"id": "\#(Self.id)", "notes": "see data:text/plain,hello"}"#)
-        XCTAssertFalse(reply.isError, reply.text)
     }
 
     // spectra-scenario: tool-arguments / An argument is null / null for a due date and for a name

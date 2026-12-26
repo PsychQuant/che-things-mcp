@@ -42,11 +42,16 @@ Before a tool runs, the system SHALL compare every argument that the tool define
 - **WHEN** a client reads the description of `create_todos_batch`
 - **THEN** it says that a value of the wrong type refuses the whole call
 
-##### Example: a text that the library takes for a data URL
+#### Scenario: A text looks like a data URL
+
+- **WHEN** a client sends a text that begins with `data:` and has a comma
+- **THEN** the system takes it as text
+
+##### Example: notes that begin with data:
 
 - **GIVEN** `update_todo` with `notes`: "data:text/plain,hello" or "data: age, sex and income"
 - **WHEN** it is called
-- **THEN** it fails with an error that names `notes`, says that most text that begins with `data:` and has a comma arrives as binary data, and says to begin it in another way
+- **THEN** it does not fail
 
 ---
 ### Requirement: null counts as not given
