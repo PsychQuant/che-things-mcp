@@ -400,6 +400,7 @@ This extension:
 
 | Version | Changes |
 |---------|---------|
+| v2.0.0 | **macOS 15 is required.** An idle server no longer wakes up, and MCP 2026-07-28 is served next to the older versions. |
 | v1.8.0 | **Dates, token and waiting.** Dates are stored as the day that was given, in every region, and a date that could mean two days is refused (#7). The auth token can stay in the macOS keychain, with `--store-auth-token` (#18). `search_todos` and four other tools read in bulk (#6), and a call no longer waits for Things 3 without an end (#8). Wrong argument types, and names with a comma in `tags`, are refused (#20, #13); `get_todos_in_area` no longer lists projects (#16). |
 | v1.7.1 | **No more multi-minute stalls** (#5). AppleScript runs on the main thread (it stalled for 120 s or more on a background queue); `get_tags` and `get_areas` read in bulk. Tool calls now run one at a time, so a slow tool delays the others (#8). |
 | v1.7.0 | **Automation permission.** A refused Apple Events call now returns an actionable error naming Things 3, the binary path and the fix, instead of the raw AppleScript message. New `--setup` and `--print-tcc-path`. Release binary is Developer ID signed and notarized, with an embedded Info.plist and the Apple Events entitlement. `--help` now names the Automation permission (it said Accessibility). |
