@@ -6,7 +6,7 @@ import XCTest
 /// Stand-ins replace the script runner, so nothing here contacts Things 3.
 final class TagNamesTests: XCTestCase {
 
-    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+    private static let id = "ExampleToDoId000000001"
 
     private final class Recorder: @unchecked Sendable { var scripts: [String] = [] }
 

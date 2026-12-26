@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The example ids in the tests and specs are plainly invented** (#46). Nothing changes for users.
+
 ### Fixed
 - **`add_todo`, `add_project` and `create_todos_batch` create nothing when the area or list does not exist** (#38). The item was created first and moved after, so an unknown place gave an error although the item was there, and trying again made a second one. Things 3 is now asked for the place before, as for a project. An error now says what was created: nothing; the item, when a later step failed; or that it is not known. It gives the id of a created item when that could be read; in a batch the id is also in `id`. When the creation had started and Things 3 did not answer in time, the error says that the change may have been made, and gives no id.
 - **The error for a stopped Things 3 no longer asks to retry the call** (#44): `Things 3 is not running. Open Things 3 first.` The advice was wrong when the item had been created already.

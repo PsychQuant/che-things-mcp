@@ -7,7 +7,7 @@ import XCTest
 final class IDValidationTests: XCTestCase {
 
     private static let badID = #"x" & y"#
-    private static let goodID = "57BMhr9XYnzqypyo1uWFfY"
+    private static let goodID = "ExampleToDoId000000001"
 
     private final class Probe: @unchecked Sendable {
         var scripts: [String] = []

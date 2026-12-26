@@ -6,7 +6,7 @@ import XCTest
 /// stand-in runner records the generated script and stops before anything reaches Things.
 final class ScriptLiteralTests: XCTestCase {
 
-    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+    private static let id = "ExampleToDoId000000001"
     private static let hostile = #"x" & y \ z"#
 
     private final class Recorder: @unchecked Sendable { var scripts: [String] = [] }

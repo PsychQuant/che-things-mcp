@@ -22,6 +22,6 @@ The system SHALL accept as the id of a to-do, project, area or tag only 1 to 64 
 
 ##### Example: two items
 
-- **GIVEN** the ids `x" & y` and `57BMhr9XYnzqypyo1uWFfY`
+- **GIVEN** the ids `x" & y` and `ExampleToDoId000000001`
 - **WHEN** each batch tool that takes ids receives both
 - **THEN** the first item is reported as failed with an invalid-parameter error, and scripts run for the second only
