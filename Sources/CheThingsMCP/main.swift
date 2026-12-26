@@ -29,4 +29,4 @@ if StoreAuthTokenCommand.isRequested(arguments) {
 
 // Entry point
 let server = try await CheThingsMCPServer()
-try await server.run()
+await server.run()

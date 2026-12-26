@@ -3,7 +3,7 @@ import AppKit
 
 // MARK: - Data Models
 
-public struct Todo: Codable {
+public struct Todo: Codable, Sendable {
     public let id: String
     public let name: String
     public let notes: String?
@@ -29,7 +29,7 @@ public struct Todo: Codable {
     }
 }
 
-public struct Project: Codable {
+public struct Project: Codable, Sendable {
     public let id: String
     public let name: String
     public let notes: String?
@@ -49,7 +49,7 @@ public struct Project: Codable {
     }
 }
 
-public struct Area: Codable {
+public struct Area: Codable, Sendable {
     public let id: String
     public let name: String
     public let tagNames: [String]
@@ -61,7 +61,7 @@ public struct Area: Codable {
     }
 }
 
-public struct Tag: Codable {
+public struct Tag: Codable, Sendable {
     public let id: String
     public let name: String
     public let parentTagName: String?
@@ -1600,7 +1600,7 @@ public actor ThingsManager {
 
     // MARK: - Batch Operations
 
-    public struct BatchResult: Codable {
+    public struct BatchResult: Codable, Sendable {
         public let total: Int
         public let succeeded: Int
         public let failed: Int
@@ -1614,7 +1614,7 @@ public actor ThingsManager {
         }
     }
 
-    public struct BatchItemResult: Codable {
+    public struct BatchItemResult: Codable, Sendable {
         public let index: Int
         public let success: Bool
         public let id: String?

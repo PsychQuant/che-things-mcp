@@ -1,10 +1,9 @@
 import Foundation
-import MCP
+import CheMCPKit
 
 /// MCP Server for Things 3 integration
-public class CheThingsMCPServer {
+public final class CheThingsMCPServer: Sendable {
     private let server: Server
-    private let transport: StdioTransport
     private let thingsManager: ThingsManager
 
     /// All available tools
@@ -28,15 +27,14 @@ public class CheThingsMCPServer {
             capabilities: .init(tools: .init())
         )
 
-        transport = StdioTransport()
 
         // Register handlers
         await registerHandlers()
     }
 
-    public func run() async throws {
-        try await server.start(transport: transport)
-        await server.waitUntilCompleted()
+    /// Serves standard input and output until the input ends, and then ends the process.
+    public func run() async -> Never {
+        await StdioServer.run(server)
     }
 
     // MARK: - Tool Definitions
@@ -912,11 +910,11 @@ public class CheThingsMCPServer {
     // MARK: - Handler Registration
 
     private func registerHandlers() async {
-        await server.withMethodHandler(ListTools.self) { [tools] _ in
+        await server.setHandler(for: ListTools.self) { [tools] _, _ in
             ListTools.Result(tools: tools)
         }
 
-        await server.withMethodHandler(CallTool.self) { [weak self] params in
+        await server.setHandler(for: CallTool.self) { [weak self] params, _ in
             guard let self = self else {
                 return CallTool.Result(content: [.text("Server error")])
             }

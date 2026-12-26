@@ -1,6 +1,6 @@
 import XCTest
 @testable import CheThingsMCPCore
-import MCP
+import CheMCPKit
 
 /// MCP 協議層測試
 /// 測試 Tool 定義、inputSchema 格式、required 參數等

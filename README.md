@@ -1,8 +1,8 @@
 # che-things-mcp
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![macOS](https://img.shields.io/badge/macOS-13.0%2B-blue)](https://www.apple.com/macos/)
-[![Swift](https://img.shields.io/badge/Swift-5.9-orange.svg)](https://swift.org/)
+[![macOS](https://img.shields.io/badge/macOS-15.0%2B-blue)](https://www.apple.com/macos/)
+[![Swift](https://img.shields.io/badge/Swift-6-orange.svg)](https://swift.org/)
 [![MCP](https://img.shields.io/badge/MCP-Compatible-green.svg)](https://modelcontextprotocol.io/)
 
 **Things 3 MCP server** - Native AppleScript integration for comprehensive task management.
@@ -380,7 +380,7 @@ In a batch, each item has its own error, and after one of these errors the items
 
 ## Requirements
 
-- macOS 13.0 (Ventura) or later
+- macOS 15 (Sequoia) or later. 1.8.0 is the last version for macOS 13 and 14.
 - [Things 3](https://culturedcode.com/things/) installed
 - Automation permission to control Things 3 (see [Permission: Automation](#permission-automation-apple-events))
 

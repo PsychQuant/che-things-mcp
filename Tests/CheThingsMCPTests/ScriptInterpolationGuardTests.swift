@@ -22,11 +22,11 @@ final class ScriptInterpolationGuardTests: XCTestCase {
     ]
     /// The variables that hold parts of a script. What is added to one has to begin as a string
     /// literal, whose values are looked at like all others, or be one of the lines below.
-    private static let scriptParts = #/\b(?:[Ss]cript|updates|lookup|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
+    nonisolated(unsafe) private static let scriptParts = #/\b(?:[Ss]cript|updates|lookup|properties|postCreateStatements|showCommand|moveCommand)\s*(?:\+=|\.append\()(?!\s*")/#
     /// What is handed to `change(…)`, which puts it into a script: the target, the reference and the lookup
     /// begin as a string literal, and the updates come from the variable that is looked at above. `setup:`,
     /// of `create(…)` too, is the text of the two date helpers.
-    private static let changeParts = #/\bchange\((?!"\w+",\s*"|_ )|\bsetup:(?!\s*(?:"|\(?(?:due|schedule)\?|setup\b|String\b))|\bchange\(".*\bupdates:(?!\s*updates\b)|\blookup(?:\s*=|:)(?!\s*(?:"|lookup\b|String\b))/#
+    nonisolated(unsafe) private static let changeParts = #/\bchange\((?!"\w+",\s*"|_ )|\bsetup:(?!\s*(?:"|\(?(?:due|schedule)\?|setup\b|String\b))|\bchange\(".*\bupdates:(?!\s*updates\b)|\blookup(?:\s*=|:)(?!\s*(?:"|lookup\b|String\b))/#
     private static let addedStatements: Set<String> = [
         "updates += [due?.statement, schedule?.statement].compactMap { $0 }",
         "postCreateStatements += [schedule?.statement, due?.statement].compactMap { $0 }",
