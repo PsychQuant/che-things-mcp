@@ -24,7 +24,7 @@ final class ScriptCompileTests: XCTestCase {
         let manager = ThingsManager(
             runScript: { script in recorder.scripts.append(script); return "" },
             openURL: { _ in })
-        let id = "57BMhr9XYnzqypyo1uWFfY"
+        let id = "ExampleToDoId000000001"
         // Hostile text in every text field, including a line break. Date fields use real dates: any
         // other text is refused before a script is built (AppleScriptDateTests).
         let text = "x\" & y \\ z|||w###v\nsecond line"

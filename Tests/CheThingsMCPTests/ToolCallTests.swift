@@ -7,7 +7,7 @@ import XCTest
 /// runner and the URL opener, so nothing here contacts Things 3.
 final class ToolCallTests: XCTestCase {
 
-    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+    private static let id = "ExampleToDoId000000001"
 
     private final class Probe: @unchecked Sendable {
         var scripts: [String] = []

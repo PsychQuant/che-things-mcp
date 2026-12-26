@@ -180,7 +180,7 @@ final class ScriptQueueTests: XCTestCase {
 
     // MARK: - Tool calls
 
-    private static let ids = ["57BMhr9XYnzqypyo1uWFfY", "57BMhr9XYnzqypyo1uWFfZ", "57BMhr9XYnzqypyo1uWFfX"]
+    private static let ids = ["ExampleToDoId000000001", "ExampleToDoId000000002", "ExampleToDoId000000003"]
 
     /// A server whose scripts are replaced by `slow`.
     private func server(_ slow: SlowScript) async throws -> CheThingsMCPServer {

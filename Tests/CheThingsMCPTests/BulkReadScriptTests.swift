@@ -5,7 +5,7 @@ import XCTest
 /// property of each item with its own Apple Event.
 final class BulkReadScriptTests: XCTestCase {
 
-    private static let id = "57BMhr9XYnzqypyo1uWFfY"
+    private static let id = "ExampleToDoId000000001"
 
     private final class Recorder: @unchecked Sendable { var scripts: [String] = [] }
 

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **macOS 15 is required** (#57), because swift-sdk 1.0 needs it. 1.8.0 is the last version for macOS 13 and 14.
 - **An idle server no longer wakes up.** It used to look for input every 10 ms, once for each open client session.
 - swift-sdk 1.x through [che-mcp-kit-swift](https://github.com/PsychQuant/che-mcp-kit-swift), and Swift 6 language mode. Building needs Swift 6.2.3.
+- **The example ids in the tests and specs are plainly invented** (#46). Nothing changes for users.
 
 ### Fixed
 - **Text that begins with `data:` and has a comma is written as it is** (#57), for example the notes `data: age, sex and income`. It was refused, because the MCP library took it for binary data.
